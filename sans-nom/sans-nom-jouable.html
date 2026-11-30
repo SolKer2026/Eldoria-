@@ -300,7 +300,7 @@ function extraRels(){[['valentinos','sixth',-60],['voodoo','animals',-55],['vale
   ['barghest','scavs',-50],['barghest','militech',-60],['aldecaldos','wraiths',-75],['wraiths','maelstrom',-10],['militech','arasaka',-40],['tyger','moxes',-45],['barghest','arasaka',-30]].forEach(([a,b,v])=>{if(S.rel[rk(a,b)]==null)S.rel[rk(a,b)]=v});
   for(const f of['valentinos','sixth','voodoo','animals','barghest','aldecaldos','wraiths'])if(S.rel[rk(f,'ncpd')]==null)S.rel[rk(f,'ncpd')]=-50}
 function gangsFor(d){const D=S.dist[d];for(const f in D.ctrl){if(!GANGS.includes(f)||D.ctrl[f]<.1)continue;const hang=HANG[f+'|'+d]||RUE[d];
-  mkNpc({role:'ganger',fac:f,rank:1,d,sched:[[10,20,hang],[20,2,RUE[d]]]});const nb=Math.max(1,Math.round(D.ctrl[f]*8));
+  mkNpc({role:'ganger',fac:f,rank:1,d,sched:[[10,20,hang],[20,2,RUE[d]]]});const nb=Math.max(1,Math.round(D.ctrl[f]*5));
   for(let i=0;i<nb;i++)mkNpc({role:'ganger',fac:f,d,sched:R()<.5?[[18,4,RUE[d]],[12,18,hang]]:[[20,5,RUE[d]],[14,20,hang]]})}}
 function migrateDistricts(){
   for(const d of Object.keys(XLOC)){if(!S.dist[d])continue;for(const e of XLOC[d])if(!S.locs[e[0]]){mkLoc(e[0],d,e[1],e[2],e[3],e[4]||{});const o=(XOWN[d]||[]).find(x=>x[0]===e[0]);if(o){const l=S.locs[e[0]];const n=mkNpc({role:o[1],d,sched:[[o[2][0],o[2][1],e[0]]]});l.owner=n.id;if(typeof buildRoutine==='function')buildRoutine(n)}}}
@@ -468,13 +468,12 @@ function populate(){
     for(const f in D.ctrl){if(!GANGS.includes(f)||D.ctrl[f]<.1)continue;
       const hang=HANG[f+'|'+d]||RUE[d];
       mkNpc({role:'ganger',fac:f,rank:1,d,sched:[[10,20,hang],[20,2,RUE[d]]]});
-      const nb=Math.max(1,Math.round(D.ctrl[f]*8));
+      const nb=Math.max(1,Math.round(D.ctrl[f]*5));
       for(let i=0;i<nb;i++)mkNpc({role:'ganger',fac:f,d,sched:R()<.5?[[18,4,RUE[d]],[12,18,hang]]:[[20,5,RUE[d]],[14,20,hang]]});
     }
   }
   mkNpc({role:'ganger',fac:'tyger',rank:2,d:'lchina',sched:[[12,4,'lchina_tyger']]});
   mkNpc({role:'ganger',fac:'maelstrom',rank:2,d:'northside',sched:[[14,6,'totentanz']]});
-  mkNpc({role:'ganger',fac:'moxes',rank:2,d:'kabuki',sexe:'F',sched:[[16,6,'lizzies']]});
   mkNpc({role:'ganger',fac:'scavs',rank:2,d:'kabuki',sched:[[0,24,'kabuki_scavs']]});
   const own=(lid,role,sh)=>{const l=loc(lid);const n=mkNpc({role,d:l.d,fac:role==='barman'&&l.fac?l.fac:null,sched:[[sh[0],sh[1],lid]]});l.owner=n.id;return n};
   own('kabuki_ripper','ripper',[10,2]);own('water_ripper','ripper',[0,24]);
@@ -505,8 +504,8 @@ function newGame(name,origin,st){
   S.dist={};for(const d in DISTS){const D=DISTS[d];S.dist[d]={id:d,name:D.name,ctrl:{...D.ctrl},crime:D.crime,cbase:D.crime,police:D.police,pbase:D.police,causes:[],pr0:0,pop:D.pop,popDelta:0};S.dist[d].pr0=prDist(d)}
   genWorld();genExtraLocs();populate();extraOwners();buildAllRoutines();
   S.elec={day:60,cands:[{n:`Teodor Ruiz`,l:`Maire sortant, soutenu par Kessler`,k:'statu',f:false},{n:`Lorraine Vasko`,l:`Ordre et sécurité, soutenue par Hadley Defense`,k:'secu',f:true},{n:`Amaya Okafor`,l:`Réformiste, soutenue par les associations de quartier`,k:'reform',f:true}],poll:[38,30,32],done:false,mayor:`Teodor Ruiz`,pollEv:[]};
-  const e0=ev(`Les Red Dragons et les Roses se disputent les trottoirs de Westgate depuis des semaines.`,{d:'kabuki',kind:'tension',gos:`Les Dragons et les Roses vont finir par s'entretuer pour Westgate.`});
-  S.relCause[rk('tyger','moxes')]=e0;
+  const e0=ev(`Les Red Dragons et les Halcones se disputent les trottoirs de Westgate depuis des semaines.`,{d:'kabuki',kind:'tension',gos:`Les Dragons et les Halcones vont finir par s'entretuer pour Westgate.`});
+  S.relCause[rk('tyger','valentinos')]=e0;
   ev(`Élection municipale dans ${S.elec.day} jours : Ruiz, Vasko et Okafor au coude-à-coude.`,{kind:'elec',gos:`Vasko promet de nettoyer le West Side. Faudra voir.`});
   const fx=S.npcs[S.fixer];
   sms(`Proprio`,`Rappel : loyer de la chambre dû dans 3 jours. 150 $. Pas d'excuses.`);
@@ -537,7 +536,7 @@ function crowdHere(){
     const rural=['badlands','flats','laguna','ridge'].includes(L.d)?.35:1;let nb=clamp(Math.round(rural*(DENS[L.type]||0)*1.25*tf*Math.pow(D.pop/40000,.3)*(1-D.crime/250)*w+R()*1.5),0,L.type==='rue'?12:7);if(T3.world3&&L.type==='rue')nb=0;
     const list=[];const tg=topGang(L.d);
     for(let i=0;i<nb;i++){
-      if(tg&&['rue','ruelle','club','bar'].includes(L.type)&&R()<.15){list.push(mkNpc({tmp:true,role:'ganger',fac:tg,d:L.d}));continue}
+      if(tg&&['rue','ruelle','club','bar'].includes(L.type)&&R()<.06){list.push(mkNpc({tmp:true,role:'ganger',fac:tg,d:L.d}));continue}
       const sexe=R()<.5?'F':'M';const j=pick(JOBS);list.push(mkNpc({tmp:true,role:'civil',d:L.d,sexe,job:j[sexe==='F'?1:0],det:(R()<.55&&moodDet(h,wd()))||pick(DETAILS)}));
     }
     S.crowd={key,list:list.concat((T3.persist||[]).filter(n=>n.alive))};
@@ -714,7 +713,7 @@ function runPending(day){
 }
 function policeTick(){for(const d in S.dist){const D=S.dist[d];if(R()<D.police/260){const g=S.npcs.filter(n=>n.alive&&n.d===d&&n.fac&&GANGS.includes(n.fac)&&n.jail<dayN()&&n.rank<2);if(!g.length)continue;const n=pick(g);n.jail=dayN()+ri(4,12);
   const e=ev(`${S.regime==='secu'?`Opération Main de fer : `:''}la police arrête ${fullName(n)} (${FN(n.fac)}) à ${D.name}.`,{d,causes:[S.regime==='secu'?S.regimeEv:null],kind:'police',gos:`Les flics ont embarqué ${n.prenom}. Ça va chauffer.`});relChange(n.fac,'ncpd',-5,e);D.ctrl[n.fac]=Math.max(0,D.ctrl[n.fac]-.02)}}}
-function recruit(){for(const d in S.dist){const D=S.dist[d];for(const f of GANGS){if((D.ctrl[f]||0)<.1)continue;const c=S.npcs.filter(n=>n.alive&&n.fac===f&&n.d===d).length;if(c<Math.round(D.ctrl[f]*8)){mkNpc({role:'ganger',fac:f,d,sched:[[18,4,RUE[d]],[12,18,HANG[f+'|'+d]||RUE[d]]]});ev(`Les ${FN(f)} recrutent de nouveaux membres à ${D.name}.`,{d,kind:'gang',pub:false})}}}}
+function recruit(){for(const d in S.dist){const D=S.dist[d];for(const f of GANGS){if((D.ctrl[f]||0)<.1)continue;const c=S.npcs.filter(n=>n.alive&&n.fac===f&&n.d===d).length;if(c<Math.round(D.ctrl[f]*5)){mkNpc({role:'ganger',fac:f,d,sched:[[18,4,RUE[d]],[12,18,HANG[f+'|'+d]||RUE[d]]]});ev(`Les ${FN(f)} recrutent de nouveaux membres à ${D.name}.`,{d,kind:'gang',pub:false})}}}}
 function flavor(){
   const d=pick(Object.keys(S.dist)),D=S.dist[d];
   const t=pick([
@@ -1180,7 +1179,7 @@ function chBtn(c,i){const rq=rqTxt(c.rq);return`<button class="ch ${c.lk?'lk':''
 function renderPerso(){const p=P();
   let h=`<h2>${esc(p.name)}</h2><div class="meta">${ORIG[p.origin].n} · Réputation de rue ${p.rep} · Moral ${p.hum}/100</div>`;
   h+=`<h3>Inventaire</h3>${Object.keys(p.inv).length?Object.entries(p.inv).map(([k,v])=>`<span class="tag">${ITEMS[k]}${v>1?` ×${v}`:''}</span>`).join(''):`<span class="dim">Poches vides.</span>`}`;
-  h+=`<h3>Réputation auprès des factions</h3>${Object.keys(FAC).map(f=>`<div class="kv"><span style="color:${FAC[f].c}">${FN(f)}</span><span>${S.frep[f]>0?'+':''}${S.frep[f]}</span></div>`).join('')}`;
+  h+=`<h3>Réputation auprès des factions</h3>${Object.keys(FAC).filter(f=>GANGS.includes(f)||['ncpd','arasaka','militech','biotechnica'].includes(f)).map(f=>`<div class="kv"><span style="color:${FAC[f].c}">${FN(f)}</span><span>${S.frep[f]>0?'+':''}${S.frep[f]}</span></div>`).join('')}`;
   h+=`<h3>Logement</h3><div class="meta">${homeTxt()}</div>${p.home?`<div class="meta">Planque : ${Object.entries(p.stash||{}).map(([k,v])=>`${ITEMS[k]}${v>1?` ×${v}`:''}`).join(', ')||'vide'}${p.stashE?` · ${p.stashE} $ cachés`:''}${(p.furn||[]).length?` · meubles : ${p.furn.map(k=>FURN[k].n.toLowerCase()).join(', ')}`:''}</div>`:''}`;
   h+=`<h3>Partie</h3><button class="btn pink" data-new="1">${CONFIRM?`Confirmer : tout effacer`:`Nouvelle partie`}</button>`;
   $('#main').innerHTML=h;
@@ -2159,7 +2158,7 @@ function doorAt(g,ch,id,q,neon){const l=S.locs[id];const vis=!l.hidden||S.known[
   if(vis){const sm=new THREE.Mesh(new THREE.PlaneGeometry(5,1.2),signMatC(shortName(l).toUpperCase(),col,false));sm.position.set(q.x,4.4,q.fz+.08);g.add(sm)}
   const shut=l.closed||!isOpen(l);const dr=addDoor(g,q.x,q.z,vis?l.name+(shut?' (fermé)':''):'???',shut&&!l.closed?'#8a93a8':col,()=>enterLoc(id),!vis);dr.lid=id;ch.doors.push(dr);T3.doors.pop()}
 function stationAt(g,ch,sta,d){mBox(g,3.6,1,.25,sharedMat('ncart',()=>tm(0x4ea8ff)),sta.x,.75,sta.fz+.5);mBox(g,.25,1,2,sharedMat('ncart',()=>tm(0x4ea8ff)),sta.x-1.8,.75,sta.fz+1.4);mBox(g,.25,1,2,sharedMat('ncart',()=>tm(0x4ea8ff)),sta.x+1.8,.75,sta.fz+1.4);
-  const sm=new THREE.Mesh(new THREE.PlaneGeometry(4,1),signMatC('METRO','#4ea8ff',false));sm.position.set(sta.x,4.4,sta.fz+.06);g.add(sm);
+  const sm=new THREE.Mesh(new THREE.PlaneGeometry(4,1),signMatC(cityOf(d)==='rural'?'CAR':'METRO','#4ea8ff',false));sm.position.set(sta.x,4.4,sta.fz+.06);g.add(sm);
   const dr=addDoor(g,sta.x,sta.z+.6,`${cityOf(d)==="rural"?"Arrêt de car":"Métro"} · ${S.dist[d].name}`,'#4ea8ff',()=>openSheet({mode:'metro'}));ch.doors.push(dr);T3.doors.pop()}
 function buildSite(s,g,ch){const st=DS3[s.d]||DS3.badlands;const r=tRand(s.x,s.z,2);
   if(s.kind==='station'){mBox(g,8,3,4,roofMat(0x3a4a5a),s.x,1.5,s.z);mBox(g,9,.3,5,roofMat(0x4ea8ff),s.x,3.15,s.z);ch.boxes.push({x0:s.x-4,x1:s.x+4,z0:s.z-2,z1:s.z+2});stationAt(g,ch,T3.stations[s.d],s.d);return}
@@ -2276,14 +2275,14 @@ function ringNearest(x,z){const c=cellXZ(x,z);if(!c)return null;const R=ringDims
 function initRing(c,sp){if(!T3.world3)return;const ring=sp.ring||ringNearest(c.g.position.x,c.g.position.z);if(!ring){c.ring=null;c.wander=true;return}
   const gang=c.n.fac&&!c.n.tmp&&GANGS.includes(c.n.fac);c.ring={bi:ring.bi,bj:ring.bj,s:ring.s,off:rnd(-1.3,1.3),dir:Math.random()<.5?1:-1,idle:gang?(Math.random()<.7?1e9:rnd(2,8)):(Math.random()<.2?rnd(1,5):0),cross:null,sp:rnd(1,1.5)};c.wander=true}
 function ringStep(c,dt){const r=c.ring,g=c.g;const cell=cellAt(r.bi,r.bj);if(!cell){c.ring=null;return}
-  if(r.cross){const dx=r.cross.x-g.position.x,dz=r.cross.z-g.position.z,dl=Math.hypot(dx,dz);if(dl<.2){r.bi=r.cross.bi;r.bj=r.cross.bj;r.s=r.cross.s;r.cross=null}else{g.position.x+=dx/dl*r.sp*1.2*dt;g.position.z+=dz/dl*r.sp*1.2*dt;faceTo(g,dx,dz);animChar(g,true,.9)}return}
+  if(r.cross){if(c.waitX>0){c.waitX-=dt;animChar(g,false);return}const dx=r.cross.x-g.position.x,dz=r.cross.z-g.position.z,dl=Math.hypot(dx,dz);if(dl<.2){r.bi=r.cross.bi;r.bj=r.cross.bj;r.s=r.cross.s;r.cross=null}else{g.position.x+=dx/dl*r.sp*1.2*dt;g.position.z+=dz/dl*r.sp*1.2*dt;faceTo(g,dx,dz);animChar(g,true,c.jog?1.7:.9)}return}
   if(r.idle>0){r.idle-=dt;animChar(g,false);return}
   if(Math.random()<dt*.02)r.idle=rnd(2,6);
-  const q0=ringPosO(cell,r.s,r.off);const fx=q0.x-g.position.x,fz=q0.z-g.position.z,fl=Math.hypot(fx,fz);if(fl>1.2){g.position.x+=fx/fl*r.sp*1.3*dt;g.position.z+=fz/fl*r.sp*1.3*dt;faceTo(g,fx,fz);animChar(g,true,.9);return}
+  const q0=ringPosO(cell,r.s,r.off);const fx=q0.x-g.position.x,fz=q0.z-g.position.z,fl=Math.hypot(fx,fz);if(fl>1.2){g.position.x+=fx/fl*r.sp*1.3*dt;g.position.z+=fz/fl*r.sp*1.3*dt;faceTo(g,fx,fz);animChar(g,true,c.jog?1.7:.9);return}
   const s1=r.s+r.dir*r.sp*dt;const k0=ringSide(cell,r.s),k1=ringSide(cell,s1);
   if(k0!==k1&&Math.random()<.3){const corner=r.dir>0?k1:k0;const OFF=r.dir>0?[[0,-1,3],[1,0,0],[0,1,1],[-1,0,2]]:[[-1,0,1],[0,-1,2],[1,0,3],[0,1,0]];const o=OFF[corner];const nc=cellAt(r.bi+o[0],r.bj+o[1]);
-    if(nc){let ns=ringCorner(nc,o[2]);if(r.dir<0&&o[2]===0)ns=ringPerim(nc)-.01;const q=ringPosC(nc,ns);const cp=ringPosC(cell,ringCorner(cell,corner));g.position.set(cp.x,0,cp.z);r.cross={x:q.x,z:q.z,bi:nc.a,bj:nc.b,s:ns};return}}
-  r.s=s1;const q=ringPosO(cell,r.s,r.off);const dx=q.x-g.position.x,dz=q.z-g.position.z;g.position.x=q.x;g.position.z=q.z;faceTo(g,dx,dz);animChar(g,true,r.sp*.8)}
+    if(nc){let ns=ringCorner(nc,o[2]);if(r.dir<0&&o[2]===0)ns=ringPerim(nc)-.01;const q=ringPosC(nc,ns);const cp=ringPosC(cell,ringCorner(cell,corner));g.position.set(cp.x,0,cp.z);r.cross={x:q.x,z:q.z,bi:nc.a,bj:nc.b,s:ns};c.waitX=!c.jog&&Math.random()<.6?rnd(.8,2.6):0;return}}
+  r.s=s1;const q=ringPosO(cell,r.s,r.off);const dx=q.x-g.position.x,dz=q.z-g.position.z;g.position.x=q.x;g.position.z=q.z;faceTo(g,dx,dz);animChar(g,true,c.jog?1.7:r.sp*.8)}
 
 /* ---------- circulation : grille de la ville ---------- */
 function segOK(axis,g,k){return axis==='z'?segV(g,k):segH(g,k)}
@@ -2579,7 +2578,7 @@ function ambTick(dt){if(!T3.world3||!T3.world)return;const p=T3.player.position;
     if(a.flee){if(!S.fight){a.flee=false;const q=ringNearest(g.position.x,g.position.z);if(q&&a.ring)Object.assign(a.ring,q,{cross:null})}else{const nx=g.position.x+dx/(d||1)*3.4*dt,nz=g.position.z+dz/(d||1)*3.4*dt;if(!blockedWorld(nx,nz,.3)){g.position.x=nx;g.position.z=nz}faceTo(g,dx,dz);animChar(g,true,1.8);continue}}
     if(a.home!=null&&a.leaving){goHome(a,dt);if(a.home===false)a.leaving=false;continue}
     if(T3.drive&&Math.abs(T3.cspd)>4.5&&T3.carMesh&&Math.hypot(g.position.x-T3.carMesh.position.x,g.position.z-T3.carMesh.position.z)<1.5){ambConvert(a);runOver(a,Math.abs(T3.cspd));continue}
-    if(a.ring)ringStep(a,dt);else{const tx=a.tx-g.position.x,tz=a.tz-g.position.z,tl=Math.hypot(tx,tz);if(tl<.5){const sp=ambSpot(true);if(sp){a.tx=sp.x;a.tz=sp.z}}else{g.position.x+=tx/tl*1.1*dt;g.position.z+=tz/tl*1.1*dt;faceTo(g,tx,tz);animChar(g,true,.8)}}}
+    if(a.busy)ambBusy(a,dt);else if(a.ring)ringStep(a,dt);else{const tx=a.tx-g.position.x,tz=a.tz-g.position.z,tl=Math.hypot(tx,tz);if(tl<.5){const sp=ambSpot(true);if(sp){a.tx=sp.x;a.tz=sp.z}}else{g.position.x+=tx/tl*1.1*dt;g.position.z+=tz/tl*1.1*dt;faceTo(g,tx,tz);animChar(g,true,.8)}}}
   const n=T3.amb.length;
   if(n<target){const k=T3.ambInit?Math.min(target-n,70):3;for(let i=0;i<k;i++)ambSpawn(T3.ambInit);T3.ambInit=false}
   else if(n>target+2){let rem=0;for(const a of T3.amb.slice()){if(rem>=2)break;if(!onScreen(a.g.position.x,a.g.position.z)&&!a.leaving){ambRemove(a);rem++}}
@@ -4339,7 +4338,7 @@ buildCell=function(c,g,ch){_buildCell3(c,g,ch);try{if(cellType(c)==='blvd')retur
     if(['lchina','kabuki','heywood'].includes(B.dd)&&B.h>7&&r()<.45){const side=r()<.5?-1:1;const fx=B.x+side*(B.w/2+.5);for(let y=3.2;y<B.h-1;y+=3){G.fesc.push({x:fx,y,z:B.z,sx:1,sy:.12,sz:Math.min(4,B.d-2)},{x:fx+side*.45,y:y+.6,z:B.z,sx:.08,sy:1.2,sz:Math.min(4,B.d-2)})}}}
   /* mobilier urbain sur le trottoir sud */
   if(!lite&&(t!=='park'||r()<.4)){const zS=R.z1+1.3;for(let k=0;k<3;k++){const x=W2.x0+3+r()*(ww-6);if(nearDoor(x,zS))continue;const ty=r();
-      if(ty<.35)G.can.push({x,y:.65,z:zS+.6,sx:1,sy:1,sz:1,c:C(pick([0x2a4a3a,0x3a3a44,0x2a3a5a]))});else if(ty<.55){G.bench.push({x,y:.55,z:zS+.4,sx:2.2,sy:.15,sz:.6});G.bench.push({x,y:.95,z:zS+.68,sx:2.2,sy:.6,sz:.1})}
+      if(ty<.35)G.can.push({x,y:.65,z:zS+.6,sx:1,sy:1,sz:1,c:C(pick([0x2a4a3a,0x3a3a44,0x2a3a5a]))});else if(ty<.55){G.bench.push({x,y:.55,z:zS+.4,sx:2.2,sy:.15,sz:.6});(ch.benches=ch.benches||[]).push({x,z:zS+.4});G.bench.push({x,y:.95,z:zS+.68,sx:2.2,sy:.6,sz:.1})}
       else if(ty<.7)G.hyd.push({x,y:.6,z:zS+1,sx:1,sy:1,sz:1});else if(ty<.85&&!sub){const nc=C(pick(st.neon));G.vend.push({x,y:1.2,z:zS-.2,sx:1.2,sy:1.9,sz:.8,c:C(0x2a2a34)});G.shop.push({x,y:1.4,z:zS+.21,ry:0,sx:.9,sy:1.2,sz:1,c:nc.clone().lerp(C(0xffffff),.4)});G.pool.push({x,z:zS+1.4,s:2.6,c:nc.clone(),e:1});ch.boxes.push({x0:x-.6,x1:x+.6,z0:zS-.6,z1:zS+.2})}
       else if(st.cherry||(S.dist[c.d]&&S.dist[c.d].cond>72))G.plant.push({x,y:.5,z:zS+.5,sx:1,sy:1,sz:1})}}}catch(e){console.error(e)}};
 /* ---------- tuiles : passages piétons, plaques d'égout, flaques, instanciation ---------- */
@@ -4477,7 +4476,7 @@ buildCell=function(c,g,ch){_buildCell4(c,g,ch);try{const t=cellType(c);if(t==='b
   if(t==='park'){const P=[];P.push({x:cx,y:.29,z:cz,sx:bw,sy:.02,sz:1.6,c:COL3(0xc8b890)},{x:cx,y:.29,z:cz,sx:1.6,sy:.02,sz:bd,c:COL3(0xc8b890)});
     if(r()<.45&&bw>14&&bd>14){const px=cx+(r()<.5?-1:1)*bw/4,pz=cz+(r()<.5?-1:1)*bd/4;discM(g,Math.min(bw,bd)/6+1,0x8a9a8a,px,.28,pz);discM(g,Math.min(bw,bd)/6,0x3a8ab8,px,.3,pz);ch.boxes.push({x0:px-3,x1:px+3,z0:pz-3,z1:pz+3})}
     for(let k=0;k<6;k++){const fx=R.x0+2+r()*(bw-4),fz=R.z0+2+r()*(bd-4);const fc=pk3(r,FLOWC);for(let q=0;q<5;q++)P.push({x:fx+(r()-.5)*2,y:.45,z:fz+(r()-.5)*2,sx:.3,sy:.3,sz:.3,c:COL3(fc)})}
-    for(let k=0;k<2;k++)P.push({x:cx+(k?3:-3),y:.55,z:cz+1.6,sx:2,sy:.15,sz:.6,c:COL3(0x6a4a2a)});
+    for(let k=0;k<2;k++){P.push({x:cx+(k?3:-3),y:.55,z:cz+1.6,sx:2,sy:.15,sz:.6,c:COL3(0x6a4a2a)});(ch.benches=ch.benches||[]).push({x:cx+(k?3:-3),z:cz+1.6})}
     inst(g,sgeo('ubox',()=>new THREE.BoxGeometry(1,1,1)),WMAT(),P)}
   if(t==='bld'){const S2=[];for(const B of ch.bl||[]){if(B.c!==c||B.pitched)continue;const top=B.h+.27;const q=r();
     if((CB_DISTS.has(c.d)&&q<.35)||q<.08){S2.push({x:B.x,y:top+.12,z:B.z,sx:B.w*.8,sy:.2,sz:B.d*.8,c:COL3(0x4a8a3a)});for(let k=0;k<4;k++)S2.push({x:B.x+(r()-.5)*B.w*.6,y:top+.6,z:B.z+(r()-.5)*B.d*.6,sx:.9,sy:.8,sz:.9,c:COL3(pk3(r,LEAFP))})}
@@ -4691,6 +4690,217 @@ function flightShow(from,f){try{const d=document.createElement('div');d.id='flig
   document.body.appendChild(d);vib([40,60,40]);setTimeout(()=>{d.style.opacity='0'},4400);setTimeout(()=>d.remove(),5300)}catch(e){}}
 const _buildChoicesAP=buildChoices;buildChoices=function(){const out=_buildChoicesAP();try{if(S&&!S.fight&&!S.enc){const L=loc(P().loc);if(L&&L.type==='aeroport')airportChoices(out,L)}}catch(e){console.error(e)}return out};
 if(!CATS.includes('Voyage'))CATS.push('Voyage');
+
+
+/* ===================== HABITANTS ===================== */
+/* ---------- 1. quatre gangs, chacun avec une raison d'exister ---------- */
+const GANGINFO={
+  tyger:{biz:`les tripots clandestins et les paris`,cargo:`une mallette de mises du tripot`,turf:`Chinatown, Westgate et Japantown`,
+    motive:`Il y a quarante ans, des commerçants de Chinatown se sont organisés pour se défendre contre les bandes qui les rackettaient. Leurs petits-enfants font aujourd'hui payer cette protection.`,
+    rule:`Ils ne touchent pas à ceux qui paient. Ils n'oublient jamais ceux qui refusent.`,ruleWe:`On ne touche pas à ceux qui paient. On n'oublie jamais ceux qui refusent.`,
+    lines:[`« On protège ce quartier depuis avant ta naissance. Ça a un prix. »`,`« Les tables tournent toute la nuit derrière le restaurant. Si t'as de la chance, viens jouer. »`,`« Les Halcones lorgnent sur nos rues. Ils vont apprendre le respect. »`,`« Mon grand-père tenait une épicerie. Personne ne l'a aidé quand on l'a cambriolé. Nous, on aide. »`,`« Paie, souris, et tu dormiras tranquille. »`]},
+  valentinos:{biz:`les voitures volées et les prêts à taux d'usure`,cargo:`les clés d'une voiture volée`,turf:`Las Lomas, Seabright et un bout de San Isidro`,
+    motive:`Une bande de cousins de Las Lomas qui réparait des lowriders. Les banques ne prêtaient pas au quartier : eux, si. Aujourd'hui, ils prêtent toujours, et ils récupèrent toujours.`,
+    rule:`La famille d'abord. Touche à l'un des leurs et tout le quartier le saura avant le soir.`,ruleWe:`La famille d'abord. Touche à l'un des nôtres et tout le quartier le saura avant le soir.`,
+    lines:[`« Besoin d'argent ? On prête. Mais on n'oublie pas la date. »`,`« Cette caisse, je l'ai montée moi-même. Enfin, presque. »`,`« Le quartier, c'est la famille. Les Dragons peuvent pas comprendre. »`,`« La banque t'a dit non ? Nous on dit oui. Après, faut suivre. »`,`« Un vrai lowrider, ça se mérite. »`]},
+  maelstrom:{biz:`le crystal cuisiné dans le désert et vendu dans les villes`,cargo:`un sac de crystal`,turf:`Ironside, Tent City, Millvale et les routes du désert`,
+    motive:`Un club de motards fondé par des ouvriers des usines fermées d'Ironside. Quand les salaires ont disparu, le crystal les a remplacés. Ils le cuisinent à Red Mesa et le livrent jusqu'à Cedar Bay.`,
+    rule:`Pas de flics, pas de balances. Jamais.`,ruleWe:`Pas de flics, pas de balances. Jamais.`,
+    lines:[`« On a bossé trente ans dans ces usines. Personne nous a dit merci. »`,`« La route nous appartient. De Red Mesa à Cedar Bay. »`,`« Les Vultures veulent passer notre came par leurs bateaux. Plutôt crever. »`,`« Tu roules avec nous ou tu dégages de la route. »`,`« Le club, c'est la seule famille qui m'a jamais lâché. »`]},
+  scavs:{biz:`la contrebande sur les ports`,cargo:`un colis sorti d'un conteneur`,turf:`Harbor Point, le port de Cedar Bay et quelques planques de Westgate`,
+    motive:`Des dockers et des marins qui ont compris qu'un conteneur peut transporter n'importe quoi. Ils tiennent les quais des deux villes et décident de ce qui entre et de ce qui sort.`,
+    rule:`Tout s'achète, même le silence. Surtout le silence.`,ruleWe:`Tout s'achète, même le silence. Surtout le silence.`,
+    lines:[`« Ce qui arrive par la mer passe par nous. Tout. »`,`« T'as besoin de quelque chose qui existe pas ? Donne-moi trois jours. »`,`« Les Iron Saints nous prennent pour des marins d'eau douce. On verra. »`,`« Un douanier, ça coûte moins cher qu'un camion. »`,`« Sur les quais, on voit tout et on dit rien. »`]}};
+GANGS.splice(0,GANGS.length,'tyger','valentinos','maelstrom','scavs');
+const GANGCTRL={kabuki:{tyger:.3,scavs:.08},lchina:{tyger:.4},northside:{maelstrom:.42},waterfront:{arasaka:.5,scavs:.38},heywood:{valentinos:.45},pacifica:{valentinos:.25,scavs:.12},city:{arasaka:.4,militech:.3},japantown:{tyger:.35},northoak:{arasaka:.3},santo:{valentinos:.12,maelstrom:.1},dogtown:{maelstrom:.22,scavs:.12},
+  badlands:{maelstrom:.2},flats:{biotechnica:.3},laguna:{},ridge:{},cb_port:{scavs:.35},cb_brick:{},cb_mill:{maelstrom:.3},cb_forest:{maelstrom:.12},v_dry:{maelstrom:.15},v_silver:{maelstrom:.2},v_playa:{valentinos:.08},v_sulfur:{},v_harbor:{scavs:.08}};
+for(const d in DISTS)DISTS[d].ctrl=GANGCTRL[d]?{...GANGCTRL[d]}:Object.fromEntries(Object.entries(DISTS[d].ctrl).filter(([f])=>!FAC[f]||!['moxes','sixth','voodoo','animals','barghest','aldecaldos','wraiths'].includes(f)));
+/* repaires : ceux des gangs disparus sont supprimés ou repris */
+(function(){const drop=new Set(['hey_sixth','santo_sixth','pac_voodoo','pac_animals','ridge_camp','bad_camp']);for(const d in XLOC)XLOC[d]=XLOC[d].filter(e=>!drop.has(e[0]));
+  const set=(id,name,desc,o)=>{for(const d in XLOC)for(const e of XLOC[d])if(e[0]===id){if(name)e[2]=name;if(desc)e[3]=desc;e[4]=o}};
+  set('dog_barghest',`Squat des Iron Saints`,`Un ancien stade éventré où les Iron Saints stockent et coupent le crystal avant de l'envoyer en ville.`,{fac:'maelstrom',hidden:true});
+  set('bad_wraiths',`Labo des Iron Saints`,`Une carrière abandonnée, des caravanes aux fenêtres bouchées et une odeur chimique qui pique les yeux. C'est ici que le crystal est cuisiné.`,{fac:'maelstrom',hidden:true});
+  set('cbf_camp',`Cabane des Iron Saints`,`Une clairière cachée où les Iron Saints font étape avant de livrer le crystal à Cedar Bay.`,{fac:'maelstrom',hidden:true});
+  set('sil_planque',`Mine abandonnée`,`Une galerie étayée de poutres pourries. Les Iron Saints y cachent leurs stocks et leur argent.`,{fac:'maelstrom',hidden:true});
+  for(const k of['pacifica','dogtown','badlands','santo','cb_forest','v_silver'])delete XBOSS[k];
+  Object.assign(XBOSS,{dogtown:[['maelstrom','dog_barghest']],badlands:[['maelstrom','bad_wraiths']],cb_forest:[['maelstrom','cbf_camp']]});
+  delete HANG['moxes|cb_brick'];Object.assign(HANG,{'maelstrom|dogtown':'dog_barghest','maelstrom|badlands':'bad_wraiths','maelstrom|cb_forest':'cbf_camp','maelstrom|v_silver':'sil_planque','valentinos|pacifica':'pac_rue','scavs|waterfront':'water_docks'})})();
+const _newGameH=newGame;newGame=function(a,b,c){_newGameH(a,b,c);try{const R4=[['tyger','valentinos',-50],['maelstrom','scavs',-55],['tyger','scavs',-10],['valentinos','maelstrom',-25],['tyger','maelstrom',-20],['valentinos','scavs',-15]];for(const[x,y,v]of R4)S.rel[rk(x,y)]=v;for(const f of GANGS)S.rel[rk(f,'ncpd')]=-45;
+  const L=S.locs.lizzies;if(L){L.fac=null;if(L.owner!=null&&S.npcs[L.owner])S.npcs[L.owner].fac=null;L.desc=`Un bar de nuit à la lumière violette, avec des salons privés et des videuses qui ne rigolent pas.`}
+  const D=S.locs.dog_rue;if(D)D.desc=`Un bidonville coincé sous l'autoroute : baraques de tôle, feux dans des barils et les Iron Saints qui écoulent leur crystal au coin des rues.`;
+  const M=S.locs.dog_marche;if(M)M.desc=`Des armes, des téléphones volés et des faux papiers, vendus sous l'œil des Iron Saints.`;const A=S.locs.dog_armes;if(A){A.name=`Arsenal de Tent City`;A.desc=`Des caisses ouvertes, des fusils encore graissés et un vendeur qui ne pose pas de questions.`}
+  S.jobs=[];save()}catch(e){console.error(e)}};
+SENS.dogtown=[`Des baraques de tôle s'entassent sous l'autoroute.`,`Un feu brûle dans un baril, entouré de silhouettes.`,`Une moto des Iron Saints passe au ralenti, le pilote dévisage tout le monde.`,`Le marché noir bourdonne à la tombée de la nuit.`,`Une sirène hurle au loin, personne ne réagit.`];
+SENS.pacifica=SENS.pacifica.map(s=>s.replace('des Lwa Kings','des Halcones'));
+/* ---------- 2. les habitants selon le lieu ---------- */
+const ARCH={
+  cadre:{m:`cadre dans la finance`,f:`cadre dans la finance`,det:[`en costume impeccable`,`qui parle fort dans son oreillette`,`un gobelet de café à la main`,`qui consulte son téléphone en marchant`],pal:{jacket:['#2a2a3a','#1a1a24','#3a3a4a','#2a3a5a'],shirt:['#eeeeee','#c8d8f0','#f0e8e0'],pants:['#1a1a24','#2a2a3a'],glasses:.35,hs:['short','short','bun']},act:{phone:.4,chat:.15,sit:.05},
+    lines:[`« Trois réunions avant midi, et la quatrième pour parler des trois premières. »`,`« Le loyer de mon bureau a encore pris vingt pour cent. On finira tous en télétravail sur un parking. »`,`« Kessler rachète tout le quartier. Si t'as des actions, garde-les. »`,`« Je gagne bien ma vie. Je la vois juste jamais. »`,`« Mon coach dit de respirer entre deux mails. Je respire en lisant les mails. »`,`« Tu bosses dans quoi ? Non, laisse, je devine : pas dans un bureau. Veinard. »`]},
+  etudiant:{m:`étudiant`,f:`étudiante`,det:[`avec un sac à dos bourré de livres`,`des écouteurs sur les oreilles`,`qui révise ses fiches en marchant`,`en sweat de l'université`],pal:{jacket:['#c8302a','#2a5a9a','#3a8a5a','#e8c84a','#6a4a9a','#2a2a2a'],cap:.25,hs:['short','long','bun','long']},act:{phone:.35,chat:.45,sit:.25},
+    lines:[`« Partiels lundi. J'ai pas ouvert un livre. »`,`« Mon prêt étudiant, je le rembourserai à la retraite. Peut-être. »`,`« Soirée à Brickyard ce soir, tu viens ? »`,`« Mon stage est payé en expérience. L'expérience paie pas le loyer. »`,`« Le prof d'éco nous a dit que la ville allait mal. Merci, on avait remarqué. »`,`« Je fais deux boulots et un master. Dormir, c'est pour les riches. »`]},
+  surfeur:{m:`surfeur`,f:`surfeuse`,det:[`planche sous le bras`,`les cheveux pleins de sel`,`en tongs`,`bronzé jusqu'aux oreilles`],pal:{jacket:['#2ee6d6','#ff7ad0','#f2c94c','#ffffff','#ff7a3c'],pants:['#2a7ab8','#e85a3a','#3a3a3a'],hair:['#e8d08a','#d8b860','#3a2414','#e8d08a'],hs:['long','short','long']},act:{phone:.05,chat:.5,sit:.3},
+    lines:[`« La houle rentre demain matin. Deux mètres, mec. »`,`« Les touristes prennent toutes les vagues et savent même pas tenir debout. »`,`« Je bosse au shop le soir pour surfer le matin. C'est ça, la vraie vie. »`,`« L'eau est glacée, mais une fois dedans, t'oublies tout. »`,`« Un requin ? Non, c'était un phoque. Je crois. »`,`« Le bonheur, c'est une vague et pas de réveil. »`]},
+  touriste:{m:`touriste`,f:`touriste`,det:[`un appareil photo autour du cou`,`le nez dans un plan`,`avec une chemise à fleurs`,`qui cherche son hôtel`,`une valise à roulettes derrière soi`],pal:{jacket:['#e85a3a','#3ab8c8','#f2c94c','#ff9ad0','#ffffff'],pants:['#d8c8a0','#5a6a8a'],cap:.55,glasses:.4},act:{phone:.25,chat:.4,sit:.2},
+    lines:[`« Excusez-moi, c'est loin, la plage ? Ou le centre ? Ou mon hôtel ? »`,`« Chez nous, les voitures s'arrêtent aux passages piétons. »`,`« Tout est tellement grand ici ! Les voitures, les gobelets, les distances… »`,`« On nous a dit d'éviter Tent City. C'est par où, pour être sûrs de l'éviter ? »`,`« J'ai pris quatre cents photos ce matin. Toutes du même pont. »`,`« Vous êtes d'ici ? Vous avez de la chance. Ou pas, je sais pas. »`]},
+  bucheron:{m:`bûcheron`,f:`bûcheronne`,det:[`en chemise à carreaux`,`une hache sur l'épaule`,`les bottes pleines de boue`,`qui sent la sciure`],pal:{jacket:['#a8302a','#3a5a3a','#8a2a22','#2a3a5a'],pants:['#2a3a5a','#3a3a2a'],cap:.5,capC:['#5a3a22','#c8302a','#2a2a2a'],hs:['short','short','bald']},act:{phone:.05,chat:.35,sit:.2},
+    lines:[`« Ces arbres étaient là avant nous. Ils seront là après, si on fait gaffe. »`,`« La scierie de Millvale réduit encore les équipes. Ils veulent des machines, pas des gars. »`,`« Il pleut huit mois par an ici. Les quatre autres, il bruine. »`,`« Un cèdre de deux cents ans, ça se coupe en vingt minutes. Ça me fait toujours un truc. »`,`« Les Iron Saints passent par la route forestière la nuit. On ferme les yeux. »`,`« Rien ne vaut un café brûlant à cinq heures du matin, avant d'attaquer. »`]},
+  pecheur:{m:`pêcheur`,f:`pêcheuse`,det:[`en ciré jaune`,`qui sent le poisson`,`les mains abîmées par les filets`,`avec une casquette de marin`],pal:{jacket:['#e8c84a','#d8b830','#e85a2a'],pants:['#2a3a4a'],coat:.6,cap:.6,capC:['#1a2a4a','#2a2a2a']},act:{phone:.05,chat:.4,sit:.25},
+    lines:[`« La mer donne moins qu'avant. Et elle reprend plus souvent. »`,`« Trois jours de tempête, trois jours sans paie. »`,`« Les quotas, c'est des gens qui ont jamais vu un bateau qui les écrivent. »`,`« Sur le port, on voit passer des conteneurs bizarres la nuit. Je pose pas de questions. »`,`« Mon père pêchait ici, et son père avant lui. Mon fils, il veut faire de l'informatique. »`,`« Le meilleur poisson, c'est celui qu'on mange sur le quai, en rentrant. »`]},
+  fermier:{m:`agriculteur`,f:`agricultrice`,det:[`en salopette`,`un chapeau de paille sur la tête`,`les ongles pleins de terre`,`qui revient du marché`],pal:{jacket:['#2a4a7a','#3a5a8a','#5a6a3a'],shirt:['#e8e0d0','#c8302a'],cap:.6,capC:['#d8c890','#c8b878']},act:{phone:.05,chat:.4,sit:.25},
+    lines:[`« Il a pas plu depuis six semaines. Les vaches regardent le ciel avec moi. »`,`« AgriNova veut racheter mes terres. Mon grand-père se retournerait dans sa tombe. »`,`« Le prix du lait baisse, le prix du gasoil monte. Cherche l'erreur. »`,`« Cette année, le cidre sera bon. Les pommes sont sucrées comme jamais. »`,`« En ville, ils croient que la nourriture pousse au supermarché. »`,`« Un tracteur neuf coûte plus cher que ma maison. »`]},
+  ouvrier:{m:`ouvrier`,f:`ouvrière`,det:[`en gilet orange fluo`,`un casque de chantier sous le bras`,`en bleu de travail`,`qui rentre de l'usine`],pal:{jacket:['#ff7a2a','#2a4a7a','#e8c84a','#3a5a8a'],pants:['#2a3a5a','#3a3a3a'],cap:.4,capC:['#e8c84a','#ff7a2a','#f0f0f0']},act:{phone:.15,chat:.4,sit:.2},
+    lines:[`« Douze heures debout, et le chef qui trouve qu'on traîne. »`,`« Ils ont fermé la ligne trois. On sait pas qui sera le prochain. »`,`« Le syndicat dit de tenir. Tenir avec quoi ? »`,`« J'ai construit la moitié de ces tours. Je pourrai jamais me payer un appart dedans. »`,`« Vendredi, paie, bière. Lundi, on recommence. »`,`« Mon dos me dit que j'ai soixante ans. J'en ai trente-quatre. »`]},
+  retraite:{m:`retraité`,f:`retraitée`,det:[`qui promène son chien`,`appuyé sur une canne`,`avec un journal sous le bras`,`qui nourrit les pigeons`],pal:{hair:['#dddddd','#bbbbbb','#eeeeee'],jacket:['#a89070','#6a5a4a','#8a8a9a','#5a6a7a'],glasses:.5,hs:['short','bald','bun']},act:{phone:.05,chat:.55,sit:.5},
+    lines:[`« De mon temps, on laissait sa porte ouverte. Maintenant, on la blinde. »`,`« J'ai connu ce quartier quand il y avait encore un cinéma. »`,`« Ma pension couvre le loyer et les croquettes du chien. Le reste, c'est de la poésie. »`,`« Les jeunes ont toujours le nez sur leur téléphone. Moi j'avais le nez dans le journal, c'est pareil. »`,`« Asseyez-vous deux minutes, personne ne s'assoit plus avec les vieux. »`,`« J'ai voté à toutes les élections depuis cinquante ans. Ça n'a jamais rien changé, mais j'y vais quand même. »`]},
+  joggeur:{m:`joggeur`,f:`joggeuse`,det:[`en tenue de sport fluo`,`qui court en regardant sa montre`,`des écouteurs dans les oreilles`],pal:{jacket:['#2ee6d6','#ff3e7f','#c8ff3a','#ff7a2a','#ffffff'],pants:['#1a1a1a','#2a2a3a'],hs:['short','bun']},act:{phone:0,chat:.05,sit:.05},jog:true,
+    lines:[`« Huit… kilomètres… pas… le temps… »`,`« Si je m'arrête, je repars plus. »`,`« Semi-marathon dans un mois. Je regrette déjà. »`]},
+  sdf:{m:`sans-abri`,f:`sans-abri`,det:[`avec un caddie plein de sacs`,`enveloppé dans une couverture`,`qui fait la manche`],pal:{jacket:['#4a4a3a','#3a3a3a','#5a4a3a','#3a3a4a'],pants:['#3a3a2a','#2a2a2a'],cap:.4,capC:['#3a3a3a','#5a3a2a']},act:{phone:0,chat:.2,sit:.6},
+    lines:[`« J'avais un appart, un boulot, une femme. Une mauvaise année, et voilà. »`,`« Une pièce, ou juste un sourire. Les deux, c'est encore mieux. »`,`« La nuit, on dort à tour de rôle. Quelqu'un doit surveiller. »`,`« Les gens passent sans me voir. C'est le pire, tu sais. »`,`« Le centre d'accueil est plein depuis l'hiver dernier. »`]},
+  infirmier:{m:`infirmier`,f:`infirmière`,det:[`en blouse bleue`,`qui sort d'une garde de nuit`,`les traits tirés`],pal:{jacket:['#7ab8d8','#8ad0b0','#c8d8e8'],pants:['#7ab8d8','#8ad0b0'],coat:.3},act:{phone:.2,chat:.3,sit:.35},
+    lines:[`« Seize heures de garde. Trois blessés par balle. Un mardi normal. »`,`« On manque de lits, de bras et de café. Surtout de café. »`,`« Si tu te fais tirer dessus, essaie de le faire avant minuit. On est plus nombreux. »`,`« Les urgences ne désemplissent pas depuis que les gangs se sont réveillés. »`]},
+  artiste:{m:`artiste`,f:`artiste`,det:[`avec des taches de peinture sur les mains`,`un carnet de croquis sous le bras`,`avec une guitare dans le dos`],pal:{jacket:['#6a4a9a','#2ee6d6','#e85a3a','#1a1a1a','#f2c94c'],hair:['#ff3e7f','#2ee6d6','#8a5cff','#111111','#e8d08a'],hs:['long','bun','short','mohawk']},act:{phone:.1,chat:.5,sit:.35},
+    lines:[`« Ils rachètent les ateliers pour en faire des lofts. Bientôt, plus un artiste ne pourra vivre ici. »`,`« Expo ce soir dans un ancien entrepôt. Entrée libre, vin moyen. »`,`« J'ai peint la fresque au coin de la rue. Quelqu'un a tagué dessus. C'est la vie. »`,`« Mon dernier album a fait deux cents écoutes. Dont cent cinquante par ma mère. »`,`« Cette ville est moche et magnifique. C'est pour ça que je reste. »`]},
+  eleveur:{m:`éleveur`,f:`éleveuse`,det:[`un chapeau de cow-boy sur la tête`,`en bottes à éperons`,`qui mâche un brin de paille`],pal:{jacket:['#7a4a2a','#c8a060','#5a6a8a','#a85a2a'],pants:['#2a3a5a'],cap:.85,capC:['#6a4a2a','#c8a878','#3a2a1a']},act:{phone:.05,chat:.35,sit:.3},
+    lines:[`« Les coyotes ont encore eu deux veaux cette semaine. »`,`« Le désert, c'est beau tant qu'on n'a pas à y creuser un puits. »`,`« Les derricks pompent l'eau autant que le pétrole. Mes bêtes ont soif. »`,`« On voit des motos passer de nuit vers la carrière. Je compte pas les phares. »`,`« Ici, le shérif est à une heure de route. Alors on règle nos affaires nous-mêmes. »`]},
+  randonneur:{m:`randonneur`,f:`randonneuse`,det:[`avec un gros sac à dos`,`des bâtons de marche à la main`,`en polaire`],pal:{jacket:['#c8302a','#3a7a4a','#2a5a9a','#e8a02a'],pants:['#4a4a3a','#3a3a3a'],cap:.4,capC:['#3a5a3a','#c8302a']},act:{phone:.05,chat:.4,sit:.3},
+    lines:[`« Trois jours de marche jusqu'au sommet. La vue vaut chaque ampoule. »`,`« On a vu un ours hier. Enfin, sa trace. Enfin, je crois. »`,`« Là-haut, pas de réseau. Le vrai luxe. »`,`« Le sentier du lac est magnifique au lever du soleil. »`]},
+  parent:{m:`père de famille`,f:`mère de famille`,det:[`avec une poussette`,`qui tire un enfant par la main`,`les bras chargés de courses`],pal:{jacket:['#5a7a9a','#a85a6a','#6a8a5a','#c8a878','#4a4a6a']},act:{phone:.25,chat:.45,sit:.3},
+    lines:[`« L'école ferme une classe à la rentrée. Trente-quatre gamins par prof, maintenant. »`,`« Je veux juste que mes enfants puissent jouer dehors sans que j'aie peur. »`,`« Le parc a été refait, enfin. Les gamins adorent les nouvelles balançoires. »`,`« Couches, loyer, cantine. Mon salaire part avant d'arriver. »`,`« Mon fils veut devenir policier. Ma fille veut devenir maire, pour virer la police. »`]},
+  fetard:{m:`fêtard`,f:`fêtarde`,det:[`qui sort de boîte`,`en tenue de soirée`,`qui chante faux`],pal:{jacket:['#1a1a1a','#ff3e7f','#6a3a9a','#d8d8e0'],shirt:['#f2c94c','#ff9ad0','#ffffff'],hair:['#111111','#e8d08a','#ff3e7f']},act:{phone:.3,chat:.55,sit:.2},
+    lines:[`« La nuit est jeune ! Bon, moi un peu moins. »`,`« T'aurais pas vu mes clés ? Ni mes amis ? Ni mes chaussures ? »`,`« Le videur m'a dit non. Le videur a tort. »`,`« Dernier verre, promis. Le troisième dernier verre. »`]}};
+const ARCHK=Object.keys(ARCH);
+const DARCH={city:{cadre:6,touriste:2,joggeur:1,sdf:1,etudiant:1},cb_centre:{cadre:5,touriste:2,etudiant:1,sdf:1,joggeur:1},kabuki:{ouvrier:2,etudiant:1,touriste:2,artiste:1,sdf:1,parent:1,_:3},lchina:{parent:2,retraite:2,touriste:2,ouvrier:1,_:3},japantown:{touriste:3,etudiant:2,cadre:1,_:3},
+  northside:{ouvrier:4,sdf:1,_:2},waterfront:{ouvrier:3,pecheur:1,_:1},heywood:{parent:3,ouvrier:2,retraite:1,_:3},pacifica:{surfeur:2,sdf:1,artiste:1,_:2},northoak:{retraite:2,joggeur:3,cadre:2,parent:1},santo:{ouvrier:4,parent:2,_:2},dogtown:{sdf:3,ouvrier:1,_:2},
+  cb_port:{pecheur:3,ouvrier:2,touriste:1,_:1},cb_brick:{artiste:3,etudiant:2,_:2},cb_hills:{retraite:2,joggeur:2,parent:2,cadre:1},cb_univ:{etudiant:6,infirmier:1,artiste:1},cb_mill:{bucheron:2,ouvrier:3,_:2},
+  cb_forest:{bucheron:3,randonneur:2,retraite:1,_:2},v_fern:{bucheron:2,randonneur:1,retraite:2,parent:2,_:1},v_bodega:{pecheur:4,retraite:1,touriste:1,_:2},v_harbor:{pecheur:4,ouvrier:1,_:2},v_playa:{surfeur:5,touriste:3,_:1},
+  v_vina:{fermier:3,touriste:2,retraite:1,_:2},flats:{fermier:4,parent:1,_:2},v_apple:{fermier:4,retraite:1,_:2},badlands:{eleveur:3,ouvrier:2,_:2},v_dry:{ouvrier:3,eleveur:2,_:1},v_silver:{eleveur:2,retraite:1,_:2},
+  v_granite:{randonneur:3,bucheron:1,retraite:1,_:2},ridge:{randonneur:2,bucheron:1,_:2},v_sulfur:{retraite:4,touriste:2,_:1},laguna:{pecheur:2,retraite:2,randonneur:1,_:2}};
+function archFor(d,x,z){const h=hour();const w={...(DARCH[d]||{_:4})};if(x!=null&&apIn(x,z,60)){w.touriste=(w.touriste||0)+6;w.cadre=(w.cadre||0)+2}
+  if(h>=22||h<5){if(['kabuki','city','cb_brick','japantown','lchina','cb_centre','v_playa'].includes(d))w.fetard=(w.fetard||0)+4;delete w.joggeur;delete w.touriste;w.cadre=(w.cadre||0)*.2}if(h<6||h>=21)delete w.joggeur;
+  let t=0;for(const k in w)t+=w[k];let q=Math.random()*t;for(const k in w){q-=w[k];if(q<=0)return k==='_'?null:k}return null}
+const ISJOB=new Set(JOBS.map(j=>j[0]).concat(JOBS.map(j=>j[1])));
+const _mkNpcH=mkNpc;mkNpc=function(o){if(o&&o.role==='civil'&&!o.arch&&(!o.job||ISJOB.has(o.job))){const k=archFor(o.d);if(k){const A=ARCH[k];const sx=o.sexe||(Math.random()<.5?'F':'M');o={...o,sexe:sx,job:sx==='F'?A.f:A.m,det:pick(A.det),arch:k}}}
+  const n=_mkNpcH(o);if(o&&o.arch)n.arch=o.arch;return n};
+function archPal(q,k,r){const A=ARCH[k];if(!A)return q;const P=A.pal,pk=a=>a[Math.floor(r()*a.length)];
+  for(const f of['jacket','shirt','pants','hair','hs'])if(P[f])q[f]=pk(P[f]);if(P.glasses!=null)q.glasses=r()<P.glasses?'#111111':null;if(P.cap!=null)q.cap=r()<P.cap?pk(P.capC||['#222222','#a8324a','#2a5a8a','#d6b13a']):null;if(P.coat!=null)q.coat=r()<P.coat;q.tattoo=k==='artiste'&&r()<.4?'#2a2a2a':null;return q}
+const _ambPalH=ambPal;ambPal=function(key){if(key<100)return _ambPalH(key);const k=ARCHK[Math.floor(key/100)-1];const q=_ambPalH(key%100);return archPal(q,k,seedR('arch'+key))};
+const _charPalH=charPal;charPal=function(n){const q=_charPalH(n);if(n.arch&&!n.fac)archPal(q,n.arch,seedR('a'+n.prenom+n.nom));return q};
+/* passants : archétype à l'apparition */
+ambSpawn=function(allowVis){const sp=ambSpot(allowVis);if(!sp)return;const d=distAt(sp.x,sp.z)||loc(P().loc).d;const k=archFor(d,sp.x,sp.z);const A=k&&ARCH[k];const sx=R()<.5?'F':'M';const j=pick(JOBS);
+  const n=_mkNpcH({tmp:true,role:'civil',d,sexe:sx,job:A?(sx==='F'?A.f:A.m):j[sx==='F'?1:0],det:A?pick(A.det):((R()<.55&&moodDet(hour(),wd()))||pick(DETAILS)),arch:k||undefined});if(k)n.arch=k;
+  n.palKey=k?(ARCHK.indexOf(k)+1)*100+Math.floor(Math.random()*40):Math.floor(Math.random()*40);n.amb=true;
+  const g=charGroup(texFor(n));g.position.set(sp.x,0,sp.z);T3.world.add(g);const a={g,n,wander:true,wait:0};T3.amb.push(a);initRing(a,sp);if(!sp.ring){a.ring=null;a.tx=sp.x;a.tz=sp.z}
+  if(A&&A.jog&&a.ring){a.jog=true;a.ring.sp=3.2;a.ring.idle=0}else if(a.ring){const h=hour();if(h>=7&&h<9&&wd()<5)a.ring.sp=rnd(1.5,1.9)}
+  if(/chien/.test(n.det||''))addDog(a);ambDress(a)};
+/* ---------- 3. comportements ---------- */
+function addDog(a){const r=Math.random;const c=[0x6a4a2a,0xe8d8b8,0x2a2a2a,0xc8a060][Math.floor(r()*4)];const g=new THREE.Group();mBox(g,.9,.45,.35,roofMat(c),0,.42,0,false);mBox(g,.35,.32,.3,roofMat(c),.55,.62,0,false);mBox(g,.08,.3,.08,roofMat(c),-.42,.62,0,false);for(const[x,z]of[[-.3,-.12],[-.3,.12],[.3,-.12],[.3,.12]])mBox(g,.1,.3,.1,roofMat(c),x,.15,z,false);g.position.set(.9,0,.4);a.g.add(g);a.dog=g}
+function ambDress(a){const rain=S.weather===`pluie battante`||S.weather===`orage`;if(rain&&!a.umb&&!a.jog&&Math.random()<.75){const g=new THREE.Group();const col=pick([0x1a1a1e,0xc8302a,0x2a5a9a,0xe8c84a,0x3a7a4a,0xff7ad0]);const c=coneM(g,1.1,.45,col,0,0,0,8);mBox(g,.06,1.1,.06,roofMat(0x2a2a2a),0,-.55,0,false);g.position.set(.15,3.75,0);a.g.add(g);a.umb=g}
+  else if(!rain&&a.umb){a.g.remove(a.umb);a.umb=null}}
+/* bulles de dialogue */
+T3.bubbles=[];
+function bubble(g,text,dur=3){if(!g||T3.bubbles.length>2)return;const p=T3.player.position;if(Math.hypot(g.position.x-p.x,g.position.z-p.z)>34)return;
+  const old=T3.bubbles.find(b=>b.g===g);if(old)killBubble(old);const txt=text.replace(/[«»]/g,'').trim();const words=txt.split(' ');const lines=[];let cur='';for(const w of words){if((cur+' '+w).trim().length>24){lines.push(cur.trim());cur=w}else cur+=' '+w}if(cur.trim())lines.push(cur.trim());if(lines.length>4){lines.length=4;lines[3]=lines[3].replace(/\s*\S*$/,'…')}
+  const c=document.createElement('canvas');const W=260,H=18+lines.length*22;c.width=W;c.height=H+10;const x=c.getContext('2d');x.fillStyle='rgba(255,255,255,.95)';x.strokeStyle='#1a1a1e';x.lineWidth=3;const r=10;
+  x.beginPath();x.moveTo(r,2);x.lineTo(W-r,2);x.quadraticCurveTo(W-2,2,W-2,r);x.lineTo(W-2,H-r);x.quadraticCurveTo(W-2,H,W-r,H);x.lineTo(W/2+8,H);x.lineTo(W/2,H+8);x.lineTo(W/2-8,H);x.lineTo(r,H);x.quadraticCurveTo(2,H,2,H-r);x.lineTo(2,r);x.quadraticCurveTo(2,2,r,2);x.fill();x.stroke();
+  x.fillStyle='#1a1a1e';x.font='600 17px Inter,system-ui,sans-serif';x.textAlign='center';lines.forEach((l,k)=>x.fillText(l,W/2,24+k*22));
+  const t=new THREE.CanvasTexture(c);const m=new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true});const s=new THREE.Sprite(m);s.renderOrder=20;s.center.set(.5,0);s.scale.set(6.6,6.6*(H+10)/W,1);s.position.set(0,4.5,0);g.add(s);T3.bubbles.push({g,s,t:dur})}
+function killBubble(b){if(b.s.parent)b.s.parent.remove(b.s);b.s.material.map.dispose();b.s.material.dispose();T3.bubbles=T3.bubbles.filter(x=>x!==b)}
+function archLine(n){const A=n&&n.arch&&ARCH[n.arch];return A?pick(A.lines):pick(OVER)}
+const CHATS=[[`« T'as vu le prix de l'essence ? »`,`« M'en parle pas, je vais finir à vélo. »`],[`« Tu viens samedi ? »`,`« Si mon patron me lâche, oui. »`],[`« Il paraît que ça a tiré cette nuit. »`,`« Encore ? On peut plus dormir tranquille. »`],[`« Il va pleuvoir, tu crois ? »`,`« Ici ? Toujours. »`],[`« Tu as des nouvelles de Marco ? »`,`« Il a déménagé à Cedar Bay. Il dit que c'est plus calme. »`],
+  [`« Je t'avais dit de pas voter pour lui. »`,`« Et toi, t'as voté pour qui ? Pour personne ! »`],[`« Ton chien a encore grossi. »`,`« Il mange mieux que moi. »`],[`« Tu connais un bon garage ? »`,`« Évite Las Lomas, ils te revendent ta propre voiture. »`],[`« On se fait un resto ce soir ? »`,`« Avec quel argent ? »`],[`« Tu as vu le match hier ? »`,`« Ne m'en parle pas. Une honte. »`],
+  [`« Mon loyer augmente encore. »`,`« Viens à la campagne, les vaches paient pas de loyer. »`],[`« Tu travailles demain ? »`,`« Je travaille tous les jours. C'est ça, le problème. »`],[`« Elle t'a rappelé ? »`,`« Non. Et je vais pas l'appeler. Bon, peut-être. »`],[`« Il y a des flics partout ce matin. »`,`« Quelqu'un a dû faire une bêtise. »`],[`« J'ai trouvé un boulot ! »`,`« Sérieux ? Félicitations ! C'est quoi ? »`],
+  [`« Tu crois aux fantômes ? »`,`« À Silver Gulch, tout le monde y croit. »`],[`« Le nouveau café est super. »`,`« Six dollars le café. Super cher, oui. »`],[`« T'as vu les avions qui passent ? »`,`« Un jour, je prendrai le premier qui part. »`]];
+const PHONES=[`« Allô ? Oui, j'arrive, je suis dans la rue. »`,`« Non maman, je mange bien. »`,`« Quoi ? Je t'entends pas, ça capte mal ! »`,`« Dis-lui que je rappelle. »`,`« T'es sérieux ? Encore ? »`,`« Oui chéri, je prends le pain. »`,`« Ok, ok, je vire l'argent ce soir. »`];
+const BUMPS=[`« Hé ! Regarde où tu vas ! »`,`« Pardon… enfin, non, c'est toi ! »`,`« Doucement, l'athlète ! »`,`« Ça va, je te dérange pas ? »`,`« Ouch ! »`];
+const HELLO=[`« Bonjour ! »`,`« Belle journée, hein ? »`,`« Tu cherches quelque chose ? »`,`« Salut. »`,`« On se connaît ? »`];
+/* poses d'attente : téléphone, discussion, assis */
+const _poseOfH=poseOf;poseOf=function(set,i){if(set==='phone')return{s:0,arm:0,l1:0,l2:0,by:i?1:0,phone:true};if(set==='chat')return{s:0,arm:0,l1:0,l2:0,by:0,gest:i===1};if(set==='sit')return{s:0,arm:0,l1:0,l2:0,by:4,sit:true};return _poseOfH(set,i)};
+const _drawCharH=drawChar;drawChar=function(q,dir,fr){const c=_drawCharH(q,dir,fr);if(typeof fr!=='object'||!(fr.phone||fr.gest||fr.sit))return c;try{const x=c.getContext('2d');const P=fr,oy=P.by||0;const J=hx(q.jacket),Jd=mul(J,.62),Sk=hx(q.skin),Pn=hx(q.pants),Sh=hx(q.shoes||'#111111');
+    const R=(X,Y,W,H,col)=>{x.fillStyle='#000';x.fillRect(X,Y,W+2,H+2);x.fillStyle=col;x.fillRect(X+1,Y+1,W,H)};
+    if(P.phone){if(dir==='side'){R(15,10+oy,4,11,Jd);R(17,8+oy,3,3,Sk);R(19,7+oy,2,5,'#222228')}else if(dir==='down'){R(24,12+oy,4,10,Jd);R(21,9+oy,3,4,Sk);R(20,8+oy,2,5,'#222228')}else R(24,12+oy,4,10,Jd)}
+    if(P.gest&&dir!=='up'){if(dir==='side')R(17,21+oy,8,3,Jd),R(25,20+oy,3,3,Sk);else R(27,22+oy,6,3,Jd),R(32,21+oy,2,3,Sk)}
+    if(P.sit){x.clearRect(0,33+oy,34,20);if(dir==='side'){R(12,33+oy,12,4,Pn);R(21,37+oy,4,6,Pn);R(20,42+oy,7,2,Sh)}else{R(10,33+oy,12,5,Pn);R(10,38+oy,5,5,Pn);R(17,38+oy,5,5,Pn);R(9,42+oy,7,2,Sh);R(16,42+oy,7,2,Sh)}}}catch(e){}return c};
+const _animCharH=animChar;animChar=function(g,moving,speed=1,mode){if(!moving&&(mode==='phone'||mode==='chat'||mode==='sit')){const u=g.userData;if(u.ph==null)u.ph=Math.random()*10;const t=T3.time+u.ph;const i=mode==='sit'?0:Math.floor(t*(mode==='chat'?2.2:1.2))%2;const dir=u.dir==='side'&&u.flip?'sideL':u.dir;const m=frameTex(u.tex,dir,mode,i);if(u.sp.material.map!==m){u.sp.material.map=m;u.sp.material.needsUpdate=true}return}return _animCharH(g,moving,speed,mode)};
+/* état occupé d'un passant */
+function ambBusy(a,dt){const g=a.g;a.bt-=dt;
+  if(a.busy==='chat'){const b=a.partner;if(!b||!T3.amb.includes(b)||a.bt<=0){endBusy(a);if(b&&b.partner===a)endBusy(b);return}faceTo(g,b.g.position.x-g.position.x,b.g.position.z-g.position.z);animChar(g,false,1,a.speaking>0?'chat':null);a.speaking-=dt;
+    a.next-=dt;if(a.next<=0&&a.lead){const L=a.lines;if(L&&L.length){const sp=a.turn%2?b:a;bubble(sp.g,L.shift(),2.6);sp.speaking=2.4;a.turn++;a.next=2.8}else a.next=99}}
+  else if(a.busy==='phone'){animChar(g,false,1,'phone');if(a.bt<=0)endBusy(a)}
+  else if(a.busy==='tobench'){const B=a.bench;const dx=B.x-g.position.x,dz=B.z-g.position.z,dl=Math.hypot(dx,dz);if(dl<.25||a.bt<=0){a.busy='sit';a.bt=rnd(12,30);g.position.set(B.x,0,B.z-.15);g.userData.dir='down';g.userData.flip=false}else{g.position.x+=dx/dl*1.2*dt;g.position.z+=dz/dl*1.2*dt;faceTo(g,dx,dz);animChar(g,true,.9)}}
+  else if(a.busy==='sit'){animChar(g,false,1,'sit');if(Math.random()<dt*.04)bubble(g,archLine(a.n),3);if(a.bt<=0){a.bench.used=null;endBusy(a)}}
+  else endBusy(a)}
+function endBusy(a){a.busy=null;a.partner=null;if(a.bench){a.bench.used=null;a.bench=null}if(T3.world3){const q=ringNearest(a.g.position.x,a.g.position.z);if(q){if(!a.ring)initRing(a,{});else Object.assign(a.ring,q,{cross:null,idle:0})}}}
+let AMBT=0,HELLOT=0,STILL=0;
+function ambLife(dt){if(!T3.world3||!T3.amb)return;const p=T3.player.position;
+  for(const b of T3.bubbles.slice()){b.t-=dt;if(b.t<=0||!b.g.parent)killBubble(b)}
+  for(const a of T3.amb)if(a.dog){const mv=!a.busy&&!(a.ring&&a.ring.idle>0);a.dog.position.y=mv?Math.abs(Math.sin(T3.time*9+a.g.id))*.08:0}
+  AMBT-=dt;if(AMBT>0)return;AMBT=.5;const rain=S.weather===`pluie battante`||S.weather===`orage`;
+  const near=T3.amb.filter(a=>!a.flee&&!a.leaving&&Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z)<36);
+  for(const a of near){if(!!a.umb!==rain&&Math.random()<.2)ambDress(a);if(a.busy||a.jog)continue;const A=ARCH[a.n.arch]||{act:{phone:.15,chat:.35,sit:.2}};const q=Math.random();
+    if(q<.01*(A.act.phone||0)){a.busy='phone';a.bt=rnd(5,12);if(Math.random()<.6)setTimeout(()=>bubble(a.g,pick(PHONES),3),400)}
+    else if(q<.012+.01*(A.act.phone||0)&&Math.random()<(A.act.sit||0)*1.5&&T3.benches){let best=null,bd=14;for(const B of T3.benches){if(B.used)continue;const d=Math.hypot(B.x-a.g.position.x,B.z-a.g.position.z);if(d<bd){bd=d;best=B}}if(best){best.used=a;a.bench=best;a.busy='tobench';a.bt=20}}
+    else if(q<.045&&Math.random()<(A.act.chat||0)){const b=near.find(o=>o!==a&&!o.busy&&!o.jog&&Math.hypot(o.g.position.x-a.g.position.x,o.g.position.z-a.g.position.z)<3.5);if(b){const ex=Math.random()<.55?pick(CHATS).slice():[archLine(a.n),archLine(b.n)];for(const[x,y]of[[a,b],[b,a]]){x.busy='chat';x.partner=y;x.bt=rnd(7,11);x.speaking=0}a.lead=true;b.lead=false;a.lines=ex;a.turn=0;a.next=.6}}}
+  /* réactions au joueur */
+  const run=!T3.drive&&T3.player.userData&&T3.player.userData.sp&&keysMoving();STILL=run?0:STILL+.5;
+  for(const a of near){const d=Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z);a.cdB=(a.cdB||0)-.5;
+    if(d<1.4&&run&&a.cdB<=0){a.cdB=8;bubble(a.g,pick(BUMPS),2.2);faceTo(a.g,p.x-a.g.position.x,p.z-a.g.position.z)}
+    else if(d<2.6&&STILL>=3&&HELLOT<=0&&!a.busy){HELLOT=25;bubble(a.g,hour()<5||hour()>=22?pick([`« Il est tard pour traîner. »`,`« Rentre chez toi, il fait nuit. »`]):pick(HELLO),2.4)}}
+  HELLOT-=.5}
+function keysMoving(){try{return !!(JOY&&Math.hypot(JOY.dx,JOY.dy)>.3)||Object.keys(keys3).some(k=>keys3[k]&&['z','q','s','d','w','a','arrowup','arrowdown','arrowleft','arrowright'].includes(k))}catch(e){return false}}
+const _worldTickH=worldTick;worldTick=function(dt){_worldTickH(dt);try{ambLife(dt)}catch(e){console.error(e)}};
+const _rebuildDoorListH=rebuildDoorList;rebuildDoorList=function(){_rebuildDoorListH();const old=new Map((T3.benches||[]).filter(b=>b.used).map(b=>[b.x+','+b.z,b.used]));T3.benches=[];for(const t of T3.tiles.values())if(t.benches)for(const b of t.benches){b.used=old.get(b.x+','+b.z)||null;T3.benches.push(b)}};
+/* ---------- 4. conversations ---------- */
+const DLINES={city:[`« Downtown, c'est l'argent qui dort jamais. Les gens non plus, remarque. »`],cb_centre:[`« Ici, il pleut, mais au moins les gens disent bonjour. »`],kabuki:[`« Westgate, c'est le cœur de la ville. Un cœur qui fait un peu d'arythmie. »`],lchina:[`« Les Dragons tiennent Chinatown. Tant qu'on paie, on est tranquilles. Enfin, tranquilles… »`],
+  japantown:[`« Le festival des lanternes, c'est le seul soir où tout le monde est content. »`],northside:[`« Ironside, c'était les usines. Maintenant c'est les motos des Iron Saints. »`],heywood:[`« À Las Lomas, tout le monde connaît tout le monde. C'est une force et un problème. »`],pacifica:[`« Seabright aurait pu être la plus belle plage de la ville. Ils ont tout laissé pourrir. »`],
+  northoak:[`« Oak Hills ? On y entre pas, on y est invité. »`],santo:[`« San Isidro, c'est les gens qui font tourner la ville et qu'on voit jamais. »`],dogtown:[`« Tent City, personne n'a choisi d'y vivre. »`],cb_port:[`« Les ferries partent à l'heure. Les conteneurs, eux, partent n'importe quand. »`],
+  cb_brick:[`« Brickyard était un quartier d'entrepôts. Maintenant c'est des brasseries et des loyers impossibles. »`],cb_hills:[`« La vue sur la baie se paie cher, mais elle vaut le coup. »`],cb_univ:[`« Le campus, c'est la seule partie de Cedar Bay qui dort après minuit. Ou pas. »`],cb_mill:[`« Millvale vivait de la scierie. Maintenant, elle vit de ce qu'elle trouve. »`],
+  v_playa:[`« À Playa Dorada, l'heure dépend des vagues, pas des horloges. »`],v_bodega:[`« Le phare n'a pas manqué une nuit depuis cent ans. Le gardien, si, de temps en temps. »`],v_vina:[`« Le vin de Santa Viña vaut ceux d'Europe. Enfin, c'est ce qu'on dit aux touristes. »`],v_dry:[`« Dry Creek, c'est un plein d'essence, un café et on repart. »`],
+  v_silver:[`« La mine a fermé en 1952. Certains disent qu'elle n'est pas si vide. »`],v_granite:[`« L'hiver, on est coupés du monde pendant des jours. On adore ça. »`],v_sulfur:[`« L'eau guérit tout, sauf l'odeur. »`],v_apple:[`« Nos pommes partent jusqu'à Cedar Bay. Elles voyagent plus que moi. »`],v_fern:[`« Fernwood, c'est tellement calme que le shérif fait des mots croisés. »`],cb_forest:[`« À Evergreen, les arbres sont plus vieux que la ville. »`]};
+function greet(n){const h=hour();const f=n.fam||0;const w=S.weather;const g=f>=3?pick([`Te revoilà !`,`Ah, ça fait plaisir de te voir.`,`Tiens, mon ami.`]):f>=1?pick([`Encore toi ?`,`Re-salut.`,`Ah, c'est toi.`]):h<11?pick([`Bonjour.`,`Salut, bien dormi ?`]):h<18?pick([`Salut.`,`Bonjour.`]):pick([`Bonsoir.`,`Salut, belle soirée.`]);
+  const wl=/pluie|orage/.test(w)?pick([` Quel temps de chien.`,` Encore cette pluie…`]):/dégagé/.test(w)?pick([` Il fait beau, pour une fois.`,``]):``;return`« ${g}${wl} »`}
+function districtTalk(n){const d=n.d||loc(P().loc).d;const D=S.dist[d];if(!D)return archLine(n);const tg=topGang(d);const parts=[];
+  if(DLINES[d]&&R()<.5)parts.push(pick(DLINES[d]));
+  if(D.crime>60)parts.push(`« Ça devient invivable ici${tg?`, entre les ${FN(tg)} et les flics qui ne viennent plus`:''}. »`);else if(D.crime>32)parts.push(`« C'est pas le paradis, mais on se débrouille. »`);else parts.push(`« Franchement, c'est calme ici. Presque trop. »`);
+  if(tg&&GANGINFO[tg])parts.push(`« Ici, ce sont les ${FN(tg)} qui tiennent ${GANGINFO[tg].biz}. »`);
+  const rec=S.events.filter(e=>e.pub&&e.d===d&&dayN()-e.day<=4);if(rec.length&&R()<.7){const e=pick(rec);parts.push(`« T'as entendu ? ${e.gos||e.text} »`)}
+  return parts.slice(0,2).join(' ')}
+function gangTalk(n){if(n.fac&&GANGINFO[n.fac]){const G=GANGINFO[n.fac];return(n.op>=20||n.fam>=2)?`« Tu veux savoir qui on est ? » Et ${il(n)} te raconte : ${G.motive} « Notre règle : ${G.ruleWe} »`:pick(G.lines)}
+  const d=n.d||loc(P().loc).d;const tg=topGang(d);if(!tg)return pick([`« Des gangs ? Pas ici. Les plus dangereux, c'est les promoteurs. »`,`« Ici, le pire qu'on ait, c'est le voisin qui tond le dimanche. »`]);
+  const G=GANGINFO[tg];const racketed=n.mem.some(m=>/racket/.test(m.t));
+  if(racketed)return`« Les ${FN(tg)} passent chaque semaine. Ils appellent ça de la protection. Moi, j'appelle ça du vol. »`;
+  if(n.traits.includes('loyal')||n.traits.includes('croyant'))return`« Les ${FN(tg)} ? ${G.motive.split('.')[0]}. Au moins, eux, ils sont là quand il faut. »`;
+  if(n.traits.includes('parano')||n.traits.includes('lâche'))return`« Parle moins fort… Les ${FN(tg)} ont des oreilles partout. »`;
+  return pick([`« Les ${FN(tg)}, ils vivent de ${G.biz}. Tout le monde le sait, personne ne dit rien. »`,`« Les ${FN(tg)} ? ${G.rule} »`,`« Tant qu'on se mêle pas de ${G.biz}, ils nous laissent tranquilles. »`])}
+function lifeTalk(n){const parts=[];const L2=n.links.map(l=>({m:S.npcs[l.id],t:l.t})).filter(x=>x.m);
+  if(L2.length&&R()<.6){const x=pick(L2);parts.push(x.m.alive?`« ${x.m.prenom}, mon ${x.t}, ${pick([`va bien, merci de demander.`,`me rend fou en ce moment.`,`a enfin trouvé du travail.`,`ne me parle plus depuis un mois.`])} »`:`« ${x.m.prenom}… Mon ${x.t}. Il est parti. Je pense à lui tous les jours. »`)}
+  else if(n.job)parts.push(pick([`« Le boulot de ${n.job}, ça use. Mais faut bien manger. »`,`« ${n.job[0].toUpperCase()+n.job.slice(1)}, c'est pas ce que je voulais faire. Mais je le fais bien. »`,`« Si je pouvais, je changerais de vie demain. »`]));
+  if(n.secret&&(n.fam||0)>=3&&!n.secK&&R()<.35){parts.push(`« Je vais te confier un truc, mais ça reste entre nous. » Et ${il(n)} t'avoue qu'${il(n)} ${secretTxt(n)}.`);n.secK=true}
+  else if(n.traits.includes('ambitieux'))parts.push(`« Un jour, je partirai d'ici. Tu verras. »`);else if(n.traits.includes('fêtard'))parts.push(`« Ce week-end, je sors. Faut bien décompresser. »`);else if(n.traits.includes('avide'))parts.push(`« Tu connais un moyen de gagner vite de l'argent ? Honnête, de préférence. Ou pas. »`);
+  return parts.join(' ')||archLine(n)}
+const _smallTalkH=smallTalk;smallTalk=function(n){if(n.grief||n.fear>=40)return _smallTalkH(n);const N=nm(n);let main;
+  if(n.role==='ganger'&&GANGINFO[n.fac])main=pick(GANGINFO[n.fac].lines);else if(n.arch&&R()<.55)main=archLine(n);else if(n.role==='civil'&&R()<.5)main=R()<.5?districtTalk(n):lifeTalk(n);else main=null;
+  if(!main)return _smallTalkH(n);let s=`${N} : ${greet(n)} ${main}`;
+  try{const r=rumHere(n.d);if(r&&R()<.25){s+=` Puis, plus bas : « Au fait, t'es au courant ? ${rumTxt(r)} »`;r.heard=true}}catch(e){}return s};
+function topicChoices(out){const p=P();const L=loc(p.loc);if(L.closed)return;const ppl=[...npcsHere(),...crowdHere()].filter(n=>n.alive&&!n.ko&&n.met);
+  for(const n of ppl){n.topT=n.topT||{};const ok=k=>S.min-(n.topT[k]??-9999)>=180;const go=(k,f,label)=>addC(out,'Parler',label,()=>{pass(10);n.topT[k]=S.min;log(`${nm(n)} : ${f()}`,'');if(R()<.6){n.op+=2;famUp(n,1)}},{npc:n,tmp:n.tmp?n:null,lk:!ok(k),why:`vous venez d'en parler`});
+    if(n.role!=='flic'&&n.role!=='garde')go('quartier',()=>districtTalk(n),`Parler du quartier avec ${nm(n)}`);
+    go('gangs',()=>gangTalk(n),n.fac&&GANGINFO[n.fac]?`Demander à ${nm(n)} ce que font les ${FN(n.fac)}`:`Demander à ${nm(n)} ce qu'${il(n)} pense des gangs`);
+    if(n.role!=='ganger')go('vie',()=>lifeTalk(n),`Demander des nouvelles à ${nm(n)}`)}}
+const _buildChoicesH=buildChoices;buildChoices=function(){const out=_buildChoicesH();try{if(S&&!S.fight&&!S.enc)topicChoices(out)}catch(e){console.error(e)}return out};
+/* contrats : la marchandise dépend du gang */
+const _genJobH=genJob;genJob=function(){const n0=S.jobs.length;_genJobH();const j=S.jobs[S.jobs.length-1];if(S.jobs.length>n0&&j&&GANGINFO[j.client]&&j.t==='livraison')j.txt=j.txt.replace('un colis scellé',GANGINFO[j.client].cargo)};
+/* le business des gangs fait des vagues */
+function gangBusiness(){const g=pick(GANGS);const ds=Object.keys(S.dist).filter(d=>(S.dist[d].ctrl[g]||0)>.08);if(!ds.length)return;const d=pick(ds),D=S.dist[d];
+  const T={tyger:[`Les Red Dragons ouvrent un nouveau tripot derrière un restaurant de ${D.name}.`,`Une descente de police dans un tripot des Red Dragons à ${D.name} ne trouve que des tables vides.`,`Un commerçant de ${D.name} refuse de payer les Red Dragons. Sa vitrine vole en éclats dans la nuit.`],
+    valentinos:[`Les Halcones saisissent la voiture d'un mauvais payeur à ${D.name}, devant ses enfants.`,`Un garage des Halcones à ${D.name} repeint trois voitures volées en une nuit.`,`Les Halcones organisent un barbecue géant pour le quartier de ${D.name}. Tout le monde y va, personne n'en parle.`],
+    maelstrom:[`Un convoi de motos des Iron Saints traverse ${D.name} en pleine nuit, direction le nord.`,`Une caravane explose près de ${D.name}. Les pompiers parlent d'un « laboratoire ».`,`Les Iron Saints passent un dealer indépendant à tabac à ${D.name}. Message reçu.`],
+    scavs:[`Un conteneur « vide » déchargé de nuit à ${D.name} repart plein.`,`Un douanier de ${D.name} s'achète une voiture neuve. Personne ne pose de questions.`,`Les Vultures font couler un bateau de pêche qui avait vu ce qu'il ne fallait pas, près de ${D.name}.`]}[g];
+  if(!T)return;const txt=pick(T);const e=ev(txt,{d,kind:'gang',gos:txt.replace(/\.$/,'')+`. Tout le monde le sait.`});addCrime(d,1,e)}
+const _dailyH=daily;daily=function(){_dailyH();try{if(R()<.7)gangBusiness()}catch(e){console.error(e)}};
+/* fiches : factions utiles et gangs expliqués */
+const _renderVilleH=renderVille;renderVille=function(){_renderVilleH();try{let h=`<h3>Les gangs</h3>`;for(const g of GANGS){const G=GANGINFO[g];const ds=Object.keys(S.dist).filter(d=>(S.dist[d].ctrl[g]||0)>.08).map(d=>S.dist[d].name);
+    h+=`<div class="card"><b style="font-weight:600;color:${FAC[g].c}">${FN(g)}</b><div class="meta">${esc(G.biz)} · ${ds.length?esc(ds.join(', ')):'en perte de vitesse'}</div><p style="margin:6px 0">${esc(G.motive)}</p><div class="meta">Règle : ${esc(G.rule)}</div></div>`}
+  const el=$('#main');el.innerHTML=el.innerHTML.replace('<h3>Tes conséquences</h3>',h+'<h3>Tes conséquences</h3>')}catch(e){console.error(e)}};
 
 /* ===================== LOOK CONTEMPORAIN ===================== */
 /* plus d'yeux lumineux, de bras chromés ni de visières : lunettes de soleil à la place */
