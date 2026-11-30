@@ -1941,7 +1941,7 @@ const KSEED=[['pacifica',1320,7100],['waterfront',1330,5900],['lchina',1320,6400
   ['badlands',6900,6400],['badlands',5800,7300],['badlands',8300,6400],['badlands',9500,5200],['badlands',10800,6800],['badlands',4300,7400],['badlands',7400,5100],['badlands',6400,4600],['badlands',10600,4300],['badlands',8800,7600],
   ['cb_forest',9900,1500],['cb_forest',9300,3300],['cb_forest',7400,2700],['cb_forest',10700,900],['cb_forest',10900,2700],['cb_forest',6500,1800],['cb_forest',8100,3600],['cb_forest',11400,1800],
   ['v_bodega',1500,3300],['v_bodega',1600,3800],['v_playa',1700,7800],['v_vina',3700,3300],['v_vina',4200,3000],['v_vina',3500,2800],['v_dry',5100,7400],['v_dry',4800,7700],['v_silver',10300,6300],['v_silver',10000,5700],['v_silver',10800,5800],
-  ['v_harbor',4400,1100],['v_harbor',5000,1350],['v_fern',7300,3000],['v_fern',7700,3300],['v_granite',11000,3600],['v_granite',11400,3000],['v_granite',11300,4400],['v_granite',10600,3300],['v_sulfur',6900,4300],['v_sulfur',7200,4500],['v_apple',6000,5300],['v_apple',5600,5600],['v_apple',6300,5000]];
+  ['v_harbor',4400,1100],['v_harbor',5000,1350],['v_fern',7300,3000],['v_fern',7700,3300],['v_granite',11000,3600],['v_granite',11400,3000],['v_granite',11300,4400],['v_granite',10600,3300],['v_sulfur',6900,4300],['v_sulfur',7200,4500],['v_apple',6000,5300],['v_apple',5600,5600],['v_apple',6300,5000],['santo',3050,7470],['cb_mill',8950,3050]];
 function urbR(u,x,z){const a=Math.atan2(z-u.z,x-u.x);return u.r*(1+(fbm(Math.cos(a)*1.6+3+u.x/997,Math.sin(a)*1.6+3,5)-.5)*(u.k==='city'?.58:.4))}
 function urbAt(x,z){let best=null,bf=9;for(const u of URB){const dx=x-u.x,dz=z-u.z;if(Math.abs(dx)>u.r*1.9||Math.abs(dz)>u.r*1.9)continue;const f=Math.hypot(dx,dz)/urbR(u,x,z);if(f<bf){bf=f;best=u}}return best?{u:best,f:bf}:null}
 function urbZone(q){if(!q)return null;const{u,f}=q;if(u.k==='city')return f<1?'city':f<1.38?'suburb':null;return f<.5?'city':f<1?'suburb':null}
@@ -2034,8 +2034,8 @@ const HWYS=[
   [4.5,'road',[[10050,1560],[10150,2100],[9900,2800],[9300,3400],[9150,3500]]],
   [4.5,'road',[[6950,6440],[7000,6380],[7350,6200],[7600,5980]]],
   [4.5,'road',[[1300,4300],[1700,4250],[2200,4300],[2600,4350],[2750,4350]]],
-  [4.5,'road',[[3000,7300],[3050,7470],[3500,7470],[3800,7000]]],
-  [4.5,'road',[[8950,2500],[8950,2900],[8950,3050],[8400,3050],[8100,2700]]],
+  [5,'road',[[3800,7000],[3700,7300],[3620,7560],[3480,7645],[2800,7645],[2450,7450],[2250,7250]]],
+  [5,'road',[[8950,2500],[9450,2650],[9480,3000],[9400,3215],[8700,3215]]],
   [4.5,'road',[[2150,7300],[1950,7600],[1640,7820]]],
   [4.5,'road',[[8900,4300],[9500,4950],[9950,5650],[10300,6300],[10900,6900]]],
   [4.5,'road',[[7150,2830],[7250,3000],[7700,3350],[8100,3600]]],
@@ -2070,7 +2070,7 @@ function onRoad(x,z){return onCityRoad(x,z)||onHwy(x,z)}
 function planDoors(){
   const dm={byLoc:{},force:{},sites:[],sitesByChunk:{}};T3.doorMap=dm;T3.stations={};for(const row of CELLS)for(const c of row)if(c)delete c.type;
   const cityD=new Set();for(const row of CELLS)for(const c of row)if(c)cityD.add(c.d);
-  for(const d of Object.keys(S.dist)){const all=Object.values(S.locs).filter(l=>l.d===d&&l.type!=='rue');let locs=all,rem=[];
+  for(const d of Object.keys(S.dist)){const all=Object.values(S.locs).filter(l=>l.d===d&&l.type!=='rue'&&l.type!=='aeroport');let locs=all,rem=[];
     if(cityD.has(d)){const cells=[];for(const row of CELLS)for(const c of row)if(c&&c.d===d&&!c.wet&&!c.blvd)cells.push(c);if(!cells.length)rem=all;else{if(TOWND.has(d)){locs=all.filter(l=>l.type!=='planque');rem=all.filter(l=>l.type==='planque')}
       const mx=cells.reduce((a,c)=>a+c.cx,0)/cells.length,mz=cells.reduce((a,c)=>a+c.cz,0)/cells.length;cells.sort((p,q)=>(Math.hypot(p.cx-mx,p.cz-mz)+(p.zone==='city'?0:400))-(Math.hypot(q.cx-mx,q.cz-mz)+(q.zone==='city'?0:400)));
       const st=cells[0];dm.force[st.a+','+st.b]=1;const si=inner(st);T3.stations[d]={x:st.cx,z:si.z1+2.2,fz:si.z1,cell:st};
@@ -2563,7 +2563,7 @@ function ambTarget(){const p=T3.player.position;const L=loc(P().loc);if(L.type!=
   const zone=cl?cl.zone:'rural';const base=zone==='city'?100:zone==='suburb'?32:4;const rain=S.weather===`pluie battante`||S.weather===`orage`;
   return clamp(Math.round(base*flowAt('rue',hour(),wd())*Math.pow(D.pop/60000,.25)*(rain?.55:1)*(1-D.crime/320)),zone==='rural'?0:3,110)}
 function ambSpot(allowVis){const p=T3.player.position;const here=cellXZ(p.x,p.z);
-  if(!here){for(let k=0;k<20;k++){const a=Math.random()*6.28,r=rnd(30,55),x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(blockedWorld(x,z,.5))continue;if(!allowVis&&onScreen(x,z))continue;return{x,z}}return null}
+  if(!here){for(let k=0;k<20;k++){const a=Math.random()*6.28,r=rnd(30,55),x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(blockedWorld(x,z,.5))continue;if(apIn(x,z,8)||!onHwy(x,z,16))continue;if(!allowVis&&onScreen(x,z))continue;return{x,z}}return null}
   for(let k=0;k<30;k++){const c=cellAt(here.a+ri(-2,2),here.b+ri(-2,2));if(!c)continue;const s=Math.random()*ringPerim(c);const q=ringPosC(c,s);const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<5||d>50)continue;if(!allowVis&&onScreen(q.x,q.z))continue;return{x:q.x,z:q.z,ring:{bi:c.a,bj:c.b,s}}}
   return null}
 function ambSpawn(allowVis){const sp=ambSpot(allowVis);if(!sp)return;const d=distAt(sp.x,sp.z)||loc(P().loc).d;const sx=R()<.5?'F':'M';const j=pick(JOBS);
@@ -4587,6 +4587,110 @@ function birdsTick(dt){const p=T3.player.position;T3.birds=T3.birds||[];
     const wet=isWater(f.cx,f.cz)||isWater(f.cx+40,f.cz)||isWater(f.cx-40,f.cz);const col=wet?0xf4f4f0:0x1a1a1e;
     f.g.position.set(f.cx+Math.cos(f.a)*f.rad,f.y,f.cz+Math.sin(f.a)*f.rad);f.g.rotation.y=-f.a;
     for(const b of f.birds){const u=b.userData;b.position.set(u.ox,u.oy+Math.sin(T3.time*.8+u.ph)*.4,u.oz);const fl=Math.sin(T3.time*9+u.ph)*.6;u.w1.rotation.z=fl;u.w2.rotation.z=-fl;if(u.w1.material.color.getHex()!==col){u.w1.material=u.w2.material=sharedMat('birdm'+col,()=>bm(col))}}}}
+
+
+/* ===================== AÉROPORTS ===================== */
+/* du nord au sud : piste, voie de circulation, tarmac et avions, terminal (entrée au sud), parking */
+for(const a of AIRPORTS){a.loc=a.id+'_aero';a.rwL=Math.min(a.w*.92,780);a.rwZ=a.z-72;a.txZ=a.z-22;a.tx0=a.x-a.w*.4;a.tx1=a.x+a.w*.4;
+  a.ap={x0:a.x-a.w*.36,x1:a.x+a.w*.12,z0:a.z-12,z1:a.z+56};a.hg={x0:a.x+a.w*.2,x1:a.x+a.w*.46,z0:a.z-12,z1:a.z+56};
+  a.tL=Math.min(a.w*.36,240);a.tX=a.x-a.w*.12;a.tZ=a.z+68;a.pk={x0:a.tX-a.tL/2,x1:a.tX+a.tL/2,z0:a.z+86,z1:a.z+a.h/2-2};
+  a.door={x:a.tX,z:a.tZ+10+2.2,fz:a.tZ+10,airport:a.id};a.towerX=a.x+a.w*.12+12;a.towerZ=a.z+64}
+/* éléments plats (découpés par tuile) et objets (dessinés dans la tuile de leur centre) */
+function apFlats(a){const F=[];F.push({x0:a.x-a.rwL/2,x1:a.x+a.rwL/2,z0:a.rwZ-15,z1:a.rwZ+15,m:'rwy',y:.06});
+  F.push({x0:a.tx0,x1:a.tx1,z0:a.txZ-7,z1:a.txZ+7,m:'twy',y:.055});for(const x of[a.tx0,a.x,a.tx1])F.push({x0:x-7,x1:x+7,z0:a.rwZ+15,z1:a.txZ-7,m:'twyv',y:.055});
+  F.push({...a.ap,m:'apron',y:.05},{...a.hg,m:'apron',y:.05},{x0:a.ap.x0,x1:a.hg.x1,z0:a.txZ+7,z1:a.ap.z0,m:'apron',y:.05},{...a.pk,m:'park',y:.05});return F}
+const APOBJ=[];
+for(const a of AIRPORTS){const o=(kind,x,z,w,d,extra)=>APOBJ.push({a,kind,x,z,box:w?{x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2}:null,...extra});
+  o('terminal',a.tX,a.tZ,a.tL,20);o('tower',a.towerX,a.towerZ,6,6);
+  for(let k=0;k<3;k++)o('hangar',a.hg.x0+30+k*((a.hg.x1-a.hg.x0-40)/3),a.z+18,26,30);
+  const nb=Math.max(2,Math.floor(a.tL/60));for(let k=0;k<nb;k++){const bx=a.tX-a.tL/2+30+k*((a.tL-60)/Math.max(1,nb-1));o('bridge',bx,a.tZ-17,4,14);o('jet',bx,a.tZ-40,34,32,{col:[0xffffff,0xe8e8e8,0xf4f4f0][k%3],liv:[0x2a5a9a,0xc8302a,0x2a8a6a,0xe8a02a][(k+a.id.length)%4]})}
+  for(let k=0;k<3;k++)o('cessna',a.hg.x0+30+k*((a.hg.x1-a.hg.x0-40)/3),a.z-2,11,8,{col:[0xffffff,0xe8c84a,0xc8302a][k]});
+  o('jet',a.x-a.rwL*.3,a.txZ,34,32,{col:0xffffff,liv:0x6a3a9a,ry:Math.PI/2,taxi:1});
+  o('sock',a.x+a.rwL/2-30,a.rwZ+26,1,1)}
+/* ---------- textures ---------- */
+function apTex(kind){return sharedMat('aptex'+kind,()=>{const c=document.createElement('canvas');const x=c.getContext('2d');
+  if(kind==='rwy'){c.width=256;c.height=64;x.fillStyle='#34363c';x.fillRect(0,0,256,64);for(let i=0;i<500;i++){const v=40+Math.random()*30;x.fillStyle=`rgb(${v},${v},${v+4})`;x.fillRect(Math.random()*256,Math.random()*64,2,2)}x.fillStyle='#f0f0ea';x.fillRect(0,31,120,3);x.fillRect(0,2,256,2);x.fillRect(0,60,256,2);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(0,18,256,6);x.fillRect(0,40,256,6)}
+  else if(kind==='twy'||kind==='twyv'){c.width=64;c.height=64;x.fillStyle='#3a3c42';x.fillRect(0,0,64,64);for(let i=0;i<160;i++){const v=48+Math.random()*25;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(Math.random()*64,Math.random()*64,2,2)}x.fillStyle='#e8c84a';if(kind==='twy')x.fillRect(0,31,64,2);else x.fillRect(31,0,2,64)}
+  else if(kind==='apron'){c.width=c.height=64;x.fillStyle='#8a8c90';x.fillRect(0,0,64,64);for(let i=0;i<200;i++){const v=120+Math.random()*30;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(Math.random()*64,Math.random()*64,2,2)}x.fillStyle='rgba(40,40,44,.5)';x.fillRect(0,0,64,1);x.fillRect(0,0,1,64)}
+  else{c.width=c.height=64;x.fillStyle='#2e3036';x.fillRect(0,0,64,64);x.fillStyle='#e8e8e0';x.fillRect(0,0,2,26);x.fillRect(32,0,2,26);x.fillRect(0,38,2,26);x.fillRect(32,38,2,26)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;SHTEX.add(t);return new THREE.MeshToonMaterial({map:t,gradientMap:GM3})})}
+function flatRect(g,F,x0,z0,x1,z1){const ax=Math.max(F.x0,x0),bx=Math.min(F.x1,x1),az=Math.max(F.z0,z0),bz=Math.min(F.z1,z1);if(bx<=ax||bz<=az)return;
+  const p=new THREE.PlaneGeometry(bx-ax,bz-az);p.rotateX(-Math.PI/2);const pos=p.attributes.position,uv=p.attributes.uv;
+  for(let k=0;k<pos.count;k++){const wx=pos.getX(k)+(ax+bx)/2,wz=pos.getZ(k)+(az+bz)/2;let u,v;if(F.m==='rwy'){u=wx/40;v=(F.z1-wz)/(F.z1-F.z0)}else if(F.m==='twy'){u=wx/14;v=(F.z1-wz)/14}else if(F.m==='twyv'){u=(wx-F.x0)/14;v=-wz/14}else{u=wx/12;v=-wz/12}uv.setXY(k,u,v)}
+  const m=new THREE.Mesh(p,apTex(F.m));m.position.set((ax+bx)/2,F.y,(az+bz)/2);g.add(m)}
+/* ---------- avions ---------- */
+function airliner(col=0xffffff,liv=0x2a5a9a){const g=new THREE.Group();const W=roofMat(col),Lv=roofMat(liv);
+  const fu=cylM(g,2.3,30,col,0,3.2,0,14);fu.rotation.x=Math.PI/2;const n=coneM(g,2.3,4.5,col,0,3.2,17.2,14);n.rotation.x=Math.PI/2;const tl=coneM(g,2.3,6,col,0,3.6,-18,14);tl.rotation.x=-Math.PI/2;tl.scale.set(2.3,6,1.6);
+  mBox(g,.2,1.2,26,Lv,2.3,3.4,0,false);mBox(g,.2,1.2,26,Lv,-2.3,3.4,0,false);mBox(g,3.2,.8,.2,roofMat(0x1a2a3a),0,4.3,15.2,false);
+  for(let k=-5;k<=5;k++){mBox(g,.08,.5,.6,roofMat(0x1a2a3a),2.32,4,k*2.2,false);mBox(g,.08,.5,.6,roofMat(0x1a2a3a),-2.32,4,k*2.2,false)}
+  mBox(g,34,.5,6,W,0,2.4,1);mBox(g,.5,6.5,4.8,Lv,0,7.6,-17.5);mBox(g,12,.35,3.4,W,0,4.2,-18);
+  for(const sx of[-1,1]){const e=cylM(g,1.1,4.2,0x9aa0a8,sx*7,1.4,3,12);e.rotation.x=Math.PI/2;discM(g,.9,0x1a1a1e,sx*7,1.4,5.12).rotation.x=Math.PI/2;mBox(g,.3,1,1.4,roofMat(0x9aa0a8),sx*7,2,3,false)}
+  for(const[x,z]of[[0,12],[-3,-1],[3,-1]])mBox(g,.5,1.6,.5,roofMat(0x2a2a2e),x,.8,z,false);return g}
+function cessna(col=0xffffff){const g=new THREE.Group();mBox(g,1.6,1.6,7,roofMat(col),0,1.6,0);mBox(g,1.4,1,1.8,roofMat(0x2a3a5a),0,2.4,1.2,false);mBox(g,11,.25,1.8,roofMat(col),0,2.6,.8);mBox(g,.2,2,1.4,roofMat(col),0,2.8,-3.3);mBox(g,4,.2,1,roofMat(col),0,1.9,-3.3);
+  mBox(g,2.4,.15,.15,roofMat(0x2a2a2e),0,1.6,3.6,false);for(const x of[-1.2,1.2])mBox(g,.25,1,.25,roofMat(0x2a2a2e),x,.5,.5,false);return g}
+/* ---------- dessin des objets ---------- */
+function apDraw(o,g){const a=o.a,x=o.x,z=o.z;
+  if(o.kind==='terminal_old'){const L=a.tL;const geo=new THREE.BoxGeometry(L,12,20);boxUV(geo,L,12,20);const fm=facadeMat(a.id==='cb'?'cb_centre':'city',0);const m=new THREE.Mesh(geo,[fm,fm,roofMat(0xd8dce0),roofMat(0xd8dce0),fm,fm]);m.position.set(x,6,z);g.add(m);const ol=new THREE.Mesh(geo,OUT3);ol.scale.set((L+.2)/L,1.02,1.02);ol.position.copy(m.position);g.add(ol);
+    mBox(g,L+8,.9,26,roofMat(0xf0f0f0),x,12.5,z);for(let k=0;k<5;k++)mBox(g,L*.7/5,.6,3,roofMat(0xe0e4e8),x-L*.35+L*.07+k*L*.14,13.2,z,false);
+    mBox(g,L*.55,.4,9,roofMat(0xf0f0f0),x,6.2,z+14.5);for(let k=0;k<6;k++)mBox(g,.5,6,.5,roofMat(0xc8ccd0),x-L*.26+k*L*.104,3,z+18.5,false);
+    const sg=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(L*.6,60),3.4),signMatC(a.id==='cb'?'CEDAR BAY':'SAN AURELIO','#ffffff',false));sg.position.set(x,10,z+10.06);g.add(sg)}
+  else if(o.kind==='tower'){cylM(g,2.2,34,0xf0f0f0,x,17,z,12);cylM(g,4.2,4.4,0x2a5a7a,x,36.2,z,12);cylM(g,4.6,.5,0xe8e8e8,x,34,z,12);cylM(g,4.6,.6,0xe8e8e8,x,38.6,z,12);mBox(g,.2,6,.2,roofMat(0xc8302a),x,42,z,false);cylM(g,7,4,0xd8d8d0,x,2,z,12)}
+  else if(o.kind==='hangar'){const h=new THREE.Mesh(sgeo('hangar',()=>{const c=new THREE.CylinderGeometry(13,13,30,18,1,false,-Math.PI/2,Math.PI);c.rotateX(-Math.PI/2);return c}),roofMat(0x8a9aaa));h.position.set(x,0,z);g.add(h);mBox(g,24,10,.3,roofMat(0x3a4048),x,5,z+15,false);mBox(g,10,9,.35,roofMat(0x1a1a1e),x,4.5,z+15.1,false)}
+  else if(o.kind==='bridge'){mBox(g,3.2,3,14,roofMat(0xd8dce0),x,4.6,z);mBox(g,1,3,1,roofMat(0x6a6a70),x,1.5,z-5,false)}
+  else if(o.kind==='jet'){const j=airliner(o.col,o.liv);j.position.set(x,0,z);j.rotation.y=o.ry||0;g.add(j)}
+  else if(o.kind==='cessna'){const c=cessna(o.col);c.position.set(x,0,z);c.rotation.y=Math.PI;g.add(c)}
+  else if(o.kind==='sock'){mBox(g,.25,7,.25,roofMat(0xd8d8d8),x,3.5,z,false);const s=coneM(g,.7,3,0xff7a2a,x+1.5,6.6,z,10);s.rotation.z=Math.PI/2}
+  else if(o.kind==='lights'){const L=[];for(let k=-a.rwL/2;k<=a.rwL/2;k+=24)L.push({x:x+k,y:.25,z,sx:.5,sy:.4,sz:.5,c:COL3(k<-a.rwL/2+60||k>a.rwL/2-60?0xff5a3a:0xfff2c0)});inst(g,sgeo('ubox',()=>new THREE.BoxGeometry(1,1,1)),sharedMat('aplight',()=>bm(0xffffff)),L)}}
+const _buildTile6=buildTile;
+buildTile=function(ci,cj){const ch=_buildTile6(ci,cj);try{const x0=ci*TT,z0=cj*TT,x1=x0+TT,z1=z0+TT;
+  for(const a of AIRPORTS){if(a.x+a.w/2<x0||a.x-a.w/2>x1||a.z+a.h/2<z0||a.z-a.h/2>z1)continue;const g=ch.g;
+    for(const F of apFlats(a))flatRect(g,F,x0,z0,x1,z1);
+    /* seuils de piste et lignes de parking */
+    const S2=[];for(const end of[-1,1]){const ex=a.x+end*(a.rwL/2-14);if(ex<x0||ex>=x1)continue;for(let k=-5;k<=5;k++)if(k)S2.push({x:ex,y:.07,z:a.rwZ+k*2.4,sx:18,sy:.02,sz:1.3,c:COL3(0xf0f0ea)})}
+    if(S2.length)inst(g,sgeo('ubox',()=>new THREE.BoxGeometry(1,1,1)),WMAT(),S2);
+    {const ax=Math.max(a.tX-a.tL/2,x0),bx=Math.min(a.tX+a.tL/2,x1);if(bx>ax&&a.tZ+30>z0&&a.tZ-12<z1){const L=bx-ax,cx=(ax+bx)/2,z=a.tZ;const geo=new THREE.BoxGeometry(L,12,20);boxUV(geo,L,12,20);const fm=facadeMat(a.id==='cb'?'cb_centre':'city',0);const m=new THREE.Mesh(geo,[fm,fm,roofMat(0xd8dce0),roofMat(0xd8dce0),fm,fm]);m.position.set(cx,6,z);g.add(m);
+      mBox(g,L,.9,26,roofMat(0xf0f0f0),cx,12.5,z,false);const c0=Math.max(ax,a.tX-a.tL*.275),c1=Math.min(bx,a.tX+a.tL*.275);if(c1>c0){mBox(g,c1-c0,.4,9,roofMat(0xf0f0f0),(c0+c1)/2,6.2,z+14.5,false);for(let px=Math.ceil(c0/18)*18;px<c1;px+=18)mBox(g,.5,6,.5,roofMat(0xc8ccd0),px,3,z+18.5,false)}
+      if(a.tX>=x0&&a.tX<x1){const sg=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(a.tL*.6,60),3.4),signMatC(a.id==='cb'?'CEDAR BAY':'SAN AURELIO','#ffffff',false));sg.position.set(a.tX,12.7,z+13.14);g.add(sg)}}}
+    {const LL=[];for(let k=-a.rwL/2;k<=a.rwL/2;k+=24){const lx=a.x+k;if(lx<x0||lx>=x1)continue;for(const sd of[-1,1]){const lz=a.rwZ+sd*16;if(lz<z0||lz>=z1)continue;LL.push({x:lx,y:.25,z:lz,sx:.5,sy:.4,sz:.5,c:COL3(k<-a.rwL/2+60||k>a.rwL/2-60?0xff5a3a:0xfff2c0)})}}if(LL.length)inst(g,sgeo('ubox',()=>new THREE.BoxGeometry(1,1,1)),sharedMat('aplight',()=>bm(0xffffff)),LL)}
+    for(const o of APOBJ){if(o.a!==a)continue;if(o.box&&o.box.x1>x0&&o.box.x0<x1&&o.box.z1>z0&&o.box.z0<z1)ch.boxes.push(o.box);if(Math.floor(o.x/TT)===ci&&Math.floor(o.z/TT)===cj)apDraw(o,g)}
+    const dq=a.door;if(Math.floor(dq.x/TT)===ci&&Math.floor(dq.z/TT)===cj&&S.locs[a.loc])doorAt(g,ch,a.loc,dq,'#5ab8ff');
+    /* voitures garées au parking */
+    const r=tRand(ci,cj,97);for(let px=Math.ceil(a.pk.x0/16)*16;px<a.pk.x1-4;px+=16){if(px<x0||px>=x1||r()<.45)continue;const pz=a.pk.z0+13;if(pz<z0||pz>=z1)continue;const cp=carPickR('santo',r);carM(g,px,pz,cp.mk,cp.col,0)}}}catch(e){console.error(e)}return ch};
+/* ---------- l'aéroport comme lieu : porte du terminal, intérieur, billets ---------- */
+const _planDoors3=planDoors;planDoors=function(){_planDoors3();for(const a of AIRPORTS)if(S.locs[a.loc])T3.doorMap.byLoc[a.loc]={x:a.door.x,z:a.door.z,fz:a.door.fz,airport:a.id}};
+function buildAeroport(L,W){const{hw,hd}=roomShell(L,W,28,18,0xd8d8d0,0xe8eaec,false);
+  const win=new THREE.Mesh(new THREE.PlaneGeometry(24,3),bm(0x8ac8f0));win.position.set(0,2.8,-hd+.03);W.add(win);
+  for(let k=-2;k<=2;k++){addBox(W,3,1.1,1.2,0x5a6a7a,k*5,.55,-hd+4,{col:true});addBox(W,3,.12,1.3,0xf0f0f0,k*5,1.16,-hd+4,{out:0})}
+  for(let r=0;r<3;r++)for(let k=0;k<5;k++)addBox(W,2.2,.5,.8,0x2a5a9a,-10+k*5,.4,2+r*2.4,{col:true});
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),bm(0x111418));board.position.set(-8,3.6,-hd+.06);W.add(board);
+  const c=document.createElement('canvas');c.width=360;c.height=104;const x=c.getContext('2d');x.fillStyle='#111418';x.fillRect(0,0,360,104);x.font='bold 14px monospace';x.fillStyle='#f2c94c';x.fillText('DÉPARTS',8,18);
+  const other=L.id==='sa_aero'?'CEDAR BAY':'SAN AURELIO';[[`08:20  ${other}`,'À L\'HEURE'],[`11:45  ${other}`,'À L\'HEURE'],[`15:10  ${other}`,'EMBARQUEMENT'],[`19:30  ${other}`,'RETARDÉ']].forEach(([a,b],k)=>{x.fillStyle='#e8e8e8';x.fillText(a,8,40+k*18);x.fillStyle=b==='RETARDÉ'?'#ff6b5e':'#6fcf97';x.fillText(b,240,40+k*18)});
+  const t=new THREE.CanvasTexture(c);board.material=new THREE.MeshBasicMaterial({map:t});
+  T3.spots.owner={x:0,z:-hd+2.6}}
+NEWROOM.aeroport=buildAeroport;
+XLOC.santo.push(['sa_aero','aeroport',`Aéroport international de San Aurelio`,`Un grand hall vitré, des files d'attente aux comptoirs et le grondement des réacteurs derrière les baies.`]);
+XLOC.cb_mill.push(['cb_aero','aeroport',`Aéroport de Cedar Bay`,`Un terminal en bois et verre, des plantes vertes partout et la pluie qui ruisselle sur les baies vitrées.`]);
+XOWN.santo=(XOWN.santo||[]).concat([['sa_aero','marchand',[0,24]]]);XOWN.cb_mill=(XOWN.cb_mill||[]).concat([['cb_aero','marchand',[0,24]]]);
+H247.add('sa_aero');H247.add('cb_aero');
+const FLY={sa_aero:{to:'cb_aero',city:'Cedar Bay',code:'SA 214'},cb_aero:{to:'sa_aero',city:'San Aurelio',code:'CB 371'}};
+function airportChoices(out,L){const f=FLY[L.id];if(!f||!S.locs[f.to])return;const p=P();const wanted=p.warrant||p.heat>=60;
+  const go=(price,cls)=>()=>{if(p.eddies<price)return;p.eddies-=price;const guns=['pistolet','couteau',...Object.keys(NEWW||{}),...Object.keys(NEWW2||{})].filter(k=>p.inv[k]);
+    if(guns.length){for(const k of guns)delete p.inv[k];log(`Le portique sonne. La sécurité confisque : ${guns.map(k=>ITEMS[k]||k).join(', ')}.`,'bad')}
+    pass(45);log(`Enregistrement, contrôle de sécurité, porte d'embarquement. Vol ${f.code} à destination de ${f.city}.`,'');pass(55);
+    if(cls==='affaires'){p.hum=Math.min(100,p.hum+5);p.fat=Math.max(0,p.fat-15);log(`Siège en cuir, coupe de champagne et vue sur les nuages. Tu atterris reposé.`,'good')}else{p.fat=Math.min(100,p.fat+5);log(`Coincé entre un bébé qui pleure et un type qui ronfle. Mais le hublot vaut le coup.`,'')}
+    p.loc=f.to;S.p.wx=null;log(`Atterrissage à ${S.locs[f.to].name}.`,'warn');flightShow(L.id,f);ev(`Tu prends l'avion pour ${f.city}.`,{player:true,kind:'voyage',pub:false})};
+  addC(out,'Voyage',`Billet pour ${f.city} en classe éco (180 $)`,go(180,'eco'),{lk:p.eddies<180||wanted,why:wanted?`la police surveille l'aéroport`:`180 $`,rq:`vol de 55 min`});
+  addC(out,'Voyage',`Billet pour ${f.city} en classe affaires (450 $)`,go(450,'affaires'),{lk:p.eddies<450||wanted,why:wanted?`la police surveille l'aéroport`:`450 $`,rq:`vol de 55 min, repos et moral`});
+  addC(out,'Vie',`Regarder les avions décoller (30 min)`,()=>{pass(30);p.hum=Math.min(100,p.hum+2);log(pick([`Un gros-porteur s'arrache de la piste dans un grondement qui fait vibrer les vitres.`,`Tu regardes les avions partir vers des endroits où personne ne te connaît.`,`Un petit avion jaune rebondit à l'atterrissage. Les enfants applaudissent.`]),'good')})}
+/* scène de vol : l'avion traverse les nuages */
+function flightShow(from,f){try{const d=document.createElement('div');d.id='flightfx';d.style.cssText='position:fixed;inset:0;z-index:60;overflow:hidden;background:linear-gradient(#5aa8e8,#bfe3ff 70%,#f4f8ff);pointer-events:none;transition:opacity .8s';
+  let clouds='';for(let k=0;k<9;k++)clouds+=`<div style="position:absolute;left:${110+k*25}%;top:${10+((k*37)%70)}%;width:${120+(k%3)*80}px;height:${40+(k%2)*24}px;border-radius:40px;background:rgba(255,255,255,.9);box-shadow:0 0 30px #fff;animation:cl ${3.5+(k%3)}s linear ${k*.25}s forwards"></div>`;
+  d.innerHTML=`<style>@keyframes cl{to{transform:translateX(-170vw)}}@keyframes pl{0%{transform:translate(-30vw,20vh) rotate(-8deg)}50%{transform:translate(0,0) rotate(0)}100%{transform:translate(40vw,-10vh) rotate(-4deg)}}</style>${clouds}
+  <svg viewBox="0 0 200 80" style="position:absolute;left:50%;top:42%;width:min(70vw,420px);margin-left:max(-35vw,-210px);animation:pl 4.5s ease-in-out forwards"><path d="M10 44 L150 38 Q186 38 192 44 Q186 50 150 50 L10 48 Z" fill="#fff" stroke="#22334a" stroke-width="2"/><path d="M80 44 L112 8 L126 8 L104 44 Z M80 48 L112 76 L126 76 L104 48 Z" fill="#e8ecf0" stroke="#22334a" stroke-width="2"/><path d="M14 44 L4 22 L18 22 L32 42 Z" fill="#2a5a9a" stroke="#22334a" stroke-width="2"/><rect x="40" y="41" width="100" height="4" fill="#2a5a9a"/></svg>
+  <div style="position:absolute;left:0;right:0;bottom:12%;text-align:center;font:600 22px var(--disp);color:#1a2a3a">Vol ${f.code} · ${S.locs[from].name.replace(/^Aéroport (international )?de /,'')} → ${f.city}</div>`;
+  document.body.appendChild(d);vib([40,60,40]);setTimeout(()=>{d.style.opacity='0'},4400);setTimeout(()=>d.remove(),5300)}catch(e){}}
+const _buildChoicesAP=buildChoices;buildChoices=function(){const out=_buildChoicesAP();try{if(S&&!S.fight&&!S.enc){const L=loc(P().loc);if(L&&L.type==='aeroport')airportChoices(out,L)}}catch(e){console.error(e)}return out};
+if(!CATS.includes('Voyage'))CATS.push('Voyage');
 
 /* ===================== LOOK CONTEMPORAIN ===================== */
 /* plus d'yeux lumineux, de bras chromés ni de visières : lunettes de soleil à la place */
