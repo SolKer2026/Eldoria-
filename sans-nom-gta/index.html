@@ -8118,13 +8118,13 @@ function tireParams(M,st){const len=M.l||4.3,L=Math.max(2.1,len*.6);const rear=M
   const tall=M.body&&BODY[M.body]&&(BODY[M.body].tall||BODY[M.body].ride>.3);
   const drive=M.moto?'R':(M.off||M.glow||M.body==='suv'||M.body==='toutterrain')?'A':TIRE.RWD.has(M.body)?'R':'F';
   const sporty=['sport','hyper','proto','muscle','gt','coupe','cabrio'].includes(M.body)||M.spoiler;
-  return{L,a:L*rear,b:L*(1-rear),h:tall?.8:.5,drive,sporty,Bf:14,Br:14,rg:sporty?1.05:1.13,C:1.45,kI:1.15,big:len>6}}
+  return{L,a:L*rear,b:L*(1-rear),h:tall?.5:.3,drive,sporty,Bf:14,Br:14,rg:sporty?1.08:1.12,C:1.45,kI:.92,lat:1.65,big:len>6}}
 /* un pas de simulation (unités par masse) — s : {u,v,w,cang}, i : {thr,brk,str,hand}, P : paramètres */
 function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au=Math.abs(u);
-  const dmax=(P.moto?.5:.55)/(1+Math.pow(au/11,2));const d=-i.str*dmax;                         /* braquage (gauche positif) */
+  const dmax=Math.min((P.moto?.6:.7)/(1+Math.pow(au/15,2)),Math.atan(P.L*mu*P.lat*g*1.12/Math.max(16,au*au)));const d=-i.str*dmax;                         /* braquage (gauche positif) */
   /* charges sur les essieux, avec transfert longitudinal */
   const ax=s.ax||0;let Nf=g*P.b/P.L-ax*P.h/P.L,Nr=g*P.a/P.L+ax*P.h/P.L;Nf=Math.max(.15*g,Nf);Nr=Math.max(.15*g,Nr);
-  let Dyf=mu*Nf,Dyr=mu*Nr*P.rg*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
+  let Dyf=mu*Nf*P.lat*1.12,Dyr=mu*Nr*P.rg*P.lat*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
   /* forces longitudinales */
   let Fxf=0,Fxr=0;
   if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf:Dxr)*(P.sporty?.8:.7);F=Math.min(F,cap);
@@ -8148,9 +8148,13 @@ function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au
   const Fx=Fxr+Fxf*cd-Fyf*sd-drag,Fy=Fyr+Fxf*sd+Fyf*cd,Mz=P.a*(Fxf*sd+Fyf*cd)-P.b*Fyr;
   let nu=u+(Fx+v*w)*h,nv=v+(Fy-u*w)*h,nw=w+Mz/(P.kI*P.a*P.b)*h;
   /* aide à la stabilité : ramène doucement le lacet vers ce que demande le volant, sauf si on provoque la glisse */
-  {const wt=clamp(u/P.L*Math.tan(d),-mu*g/Math.max(3,au),mu*g/Math.max(3,au));let esc=P.sporty?1.1:2.6;if(i.hand)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=1.3;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
+  {const wt=clamp(u/P.L*Math.tan(d),-mu*P.lat*g/Math.max(3,au),mu*P.lat*g/Math.max(3,au));let esc=(P.sporty?1.9:2.8)*(1+Math.max(0,au-20)/20);if(i.hand)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=1.7;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
   /* à basse vitesse : roulement sans glisse (pas de toupie à l'arrêt) */
   const k=clamp((au-1.2)/2.8,0,1);const wk=nu/P.L*Math.tan(d);nw=wk+(nw-wk)*k;nv=nv*(k+(1-k)*Math.max(0,1-9*h));
+  /* limiteur d'angle de glisse (arcade) : on glisse, mais sans partir en toupie, sauf au frein à main */
+  if(Math.abs(nu)>4){const bmax=i.hand?.85:(P.sporty&&i.thr>.5&&P.drive!=='F')?.45:.3;const vb=Math.tan(bmax)*Math.abs(nu);
+    if(Math.abs(nv)>vb){const ex=Math.abs(nv)-vb;nv-=Math.sign(nv)*ex*Math.min(1,7*h);nw-=(nw-nu/P.L*Math.tan(d))*Math.min(1,4*h)}
+    if(!i.hand){const wc=mu*P.lat*g*1.5/Math.abs(nu)+.4;nw=clamp(nw,-wc,wc)}}
   if(Math.abs(nu)<.05&&!i.thr&&!i.brk)nu=0;
   s.ax=(nu-u)/h;s.u=clamp(nu,-8,P.vmax*1.05);s.v=nv;s.w=clamp(nw,-4.5,4.5);s.cang+=s.w*h;
   s.slip=Math.max(Math.abs(ar)*(au>4?1:0),Math.abs(af)*(au>4?.8:0));s.spin=(spinR&&P.drive!=='F'||spinF&&P.drive!=='R')&&i.thr&&au<P.vmax*.6;return s}
@@ -8163,7 +8167,7 @@ driveTick=function(dt,mx,mz,m){const c=T3.carMesh;if(!c){T3.drive=false;T3.playe
   let thr=(keys3.z||keys3.w||keys3.arrowup)?1:0,brk=(keys3.s||keys3.arrowdown)?1:0,str=((keys3.d||keys3.arrowright)?1:0)-((keys3.q||keys3.a||keys3.arrowleft)?1:0);
   if(JOY){thr=clamp(-JOY.dy*1.4,0,1);brk=clamp(JOY.dy*1.4,0,1);str=Math.abs(JOY.dx)<.12?0:clamp(JOY.dx*1.2,-1,1)}
   const P=c.userData.tireP||(c.userData.tireP=tireParams(M,st));P.vmax=st.vmax*hpk*(off&&!M.off?.62:1);P.acc=st.acc*hpk*(off&&!M.off?.62:1);P.mu=clamp(st.grip/10,.7,1.4)*(off&&!M.off?.75:1)*(wet?.8:1);P.off=off&&!M.off;P.moto=!!M.moto;
-  const sr=(str?4.6:6.5)*(1-Math.min(.3,Math.abs(T3.cspd||0)/60));T3.steer=(T3.steer||0)+clamp(str-(T3.steer||0),-sr*dt,sr*dt);
+  const sr=(str?7:8.5)*(1-Math.min(.3,Math.abs(T3.cspd||0)/60));T3.steer=(T3.steer||0)+clamp(str-(T3.steer||0),-sr*dt,sr*dt);
   const a0=T3.cang,f=[Math.sin(a0),Math.cos(a0)],lv=[Math.cos(a0),-Math.sin(a0)];let vx=T3.cvx||0,vz=T3.cvz||0;
   const s={u:vx*f[0]+vz*f[1],v:vx*lv[0]+vz*lv[1],w:T3.yawW||0,cang:a0,ax:T3.tireAx||0};
   const inp={thr,brk,str:T3.steer,hand:T3.hand?1:0};const n=4,h=dt/n;let slip=0,spin=false;
