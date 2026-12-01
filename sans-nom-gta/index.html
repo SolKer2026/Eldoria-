@@ -8529,7 +8529,7 @@ for(const k in GADG)defIt(k,{n:GADG[k].n,k:'Outils',p:GADG[k].p,cap:GADG[k].cap,
   add('dog_marche',['scanner','fplaque','fumi','cagoule','fauxid','crochet']);add('dog_armes',['fumi','scanner','cagoule']);add('kabuki_armes',['fumi']);
   add('lchina_konbini',['energie']);add('santo_super',['energie','repkit']);
   BQT['SUPÉRETTE'].items.push('energie','repkit');BQT['TABAC'].items.push('energie');BQT['CAFÉ'].items.push('energie');BQT['ARMURERIE'].items.push('fumi');}
-{const _so=stockOf;stockOf=function(id){const st=_so(id);try{const X=SHOPX[id];if(st&&X&&!st.v3){st.v3=1;for(const it of X.items)if(st.q[it]==null){const I=IT[it];st.q[it]=Math.round((I.cap||3)*(.5+R()*.5))}}}catch(e){}return st}}
+{const _so=stockOf;stockOf=function(id){const st=_so(id);try{const X=SHOPX[id];if(st&&X){for(const it of X.items)if(st.q[it]==null){const I=IT[it];st.q[it]=Math.round((I.cap||3)*(.5+R()*.5))}}}catch(e){}return st}}
 
 /* ---------- le marché ---------- */
 const MEVT=[
@@ -8613,6 +8613,90 @@ function maskRefresh(){try{TEXC.delete(PLAYER3);if(T3.player){T3.player.userData
   if(mv.length)h+=mv.map(([it,f])=>`<div class="kv"><span>${esc(IT[it].n)}</span><span style="color:${f>1?'#ff6a6a':'#2ee68a'}">${f>1?'▲':'▼'} ${Math.round(Math.abs(f-1)*100)} %</span></div>`).join('');
   h+=`<div class="meta">Acheter fait monter un prix, revendre le fait baisser. Les rayons se vident plus vite quand un produit est demandé.</div>`;
   const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
+
+/* ===================== MANGER ET BOIRE =====================
+   Beaucoup plus de nourriture, chacune avec ses effets : faim, fatigue, moral, PV, et parfois un effet
+   temporaire (bien nourri, caféiné, nauséeux, éméché). Menus sur place dans les restaurants, kebabs,
+   cafés, boulangeries, bars et à la cafétéria de l'hôpital. Ingrédients au supermarché et cuisine maison
+   (avec des restes à emporter). On ne peut plus manger quand on n'a plus faim. */
+const FD={
+  sandwich:{n:`Sandwich jambon-beurre`,p:8,sat:30,t:`Pain croustillant, beurre salé. Simple et efficace.`},
+  croissant:{n:`Croissant`,p:3,sat:12,hum:1,t:`Feuilleté, encore tiède.`},
+  donut:{n:`Donut glacé`,p:4,sat:14,hum:2,fat:-3,t:`Du sucre, du gras, du bonheur.`},
+  chips:{n:`Paquet de chips`,p:3,sat:10,t:`Croustillant et salé. Tu as les doigts gras.`},
+  chocolat:{n:`Barre chocolatée`,p:3,sat:10,fat:-5,hum:1,t:`Un coup de sucre bienvenu.`},
+  pomme:{n:`Pomme`,p:2,sat:8,hp:1,t:`Croquante et juteuse.`},
+  salade:{n:`Salade composée`,p:11,sat:30,hp:3,buff:'sain',t:`Légère et fraîche. Ton corps te remercie.`},
+  sushi:{n:`Plateau de sushis`,p:24,sat:45,hum:3,t:`Saumon, thon, avocat. Un petit luxe.`},
+  kebab:{n:`Kebab complet`,p:9,sat:60,poison:.06,t:`Sauce blanche, oignons, frites dedans. Gras et divin.`},
+  hotdog:{n:`Hot-dog`,p:5,sat:28,poison:.04,t:`Une saucisse d'origine incertaine.`},
+  tacos:{n:`Tacos XL`,p:8,sat:55,buff:'copieux',t:`Viande, frites, sauce fromagère. Tu as du mal à finir.`},
+  soupe:{n:`Soupe miso`,p:5,sat:20,hp:2,t:`Chaude et réconfortante.`},
+  conserve:{n:`Conserve de raviolis`,p:4,sat:35,t:`Froide, à même la boîte. Ça nourrit.`},
+  proteine:{n:`Barre protéinée XL`,p:6,sat:20,fat:-4,buff:'sain',t:`Goût carton, mais efficace.`},
+  restes:{n:`Restes maison`,p:10,sat:50,hum:2,hp:2,t:`Ton plat d'hier, réchauffé. Encore meilleur.`,noshop:1},
+  /* ingrédients : à cuisiner chez toi */
+  riz:{n:`Sachet de riz`,p:3,ing:1},pates_s:{n:`Paquet de pâtes`,p:3,ing:1},legumes:{n:`Légumes frais`,p:5,ing:1},viande:{n:`Viande hachée`,p:9,ing:1},oeufs:{n:`Boîte d'œufs`,p:4,ing:1}};
+for(const k in FD){const f=FD[k];const ef=[];if(f.sat)ef.push(`faim +${f.sat}`);if(f.fat)ef.push(`fatigue ${f.fat}`);if(f.hum)ef.push(`moral +${f.hum}`);if(f.hp)ef.push(`PV +${f.hp}`);if(f.buff)ef.push(f.buff==='sain'?`en forme 3 h`:`bien nourri 4 h`);if(f.poison)ef.push(`risque d'intoxication`);
+  defIt(k,{n:f.n,k:'Nourriture',p:f.p,cap:f.ing?20:16,stack:1,desc:f.ing?`ingrédient : cuisine-le chez toi`:ef.join(', ')})}
+Object.assign(DRINK,{
+  jus:{n:`Jus d'orange`,p:4,sat:6,fat:-3},the:{n:`Thé glacé`,p:3,fat:-6,sat:2},lait:{n:`Brique de lait`,p:3,sat:8},
+  smoothie:{n:`Smoothie protéiné`,p:9,sat:18,fat:-8},vin:{n:`Bouteille de vin`,p:18,hum:1,fat:-2},sake:{n:`Saké`,p:14,hum:1,fat:-2}});
+for(const k of['jus','the','lait','smoothie','vin','sake'])defIt(k,{n:DRINK[k].n,k:'Nourriture',p:DRINK[k].p,cap:20,stack:1,drink:1});
+const ALCO=new Set(['biere','whisky','vin','sake']),CAFF=new Set(['cafe','energie','the']);
+/* où les trouver */
+{const add=(id,its)=>{if(SHOPX[id])for(const i of its)if(IT[i]&&!SHOPX[id].items.includes(i))SHOPX[id].items.push(i)};
+  const sup=['sandwich','chips','chocolat','pomme','salade','conserve','proteine','jus','the','lait','riz','pates_s','legumes','viande','oeufs'];
+  add('santo_super',[...sup,'vin','smoothie']);add('lchina_konbini',['sandwich','chips','chocolat','sushi','soupe','the','jus','lait','sake','riz','oeufs']);
+  add('kabuki_marche',['hotdog','soupe','sake','legumes']);add('jap_marche',['sushi','soupe','the','sake']);add('pac_marche',['conserve','hotdog','tacos']);add('dog_marche',['conserve','proteine']);
+  const bqa=(k,its)=>{if(BQT[k]&&BQT[k].items)for(const i of its)if(!BQT[k].items.includes(i))BQT[k].items.push(i)};
+  bqa('SUPÉRETTE',['sandwich','chips','chocolat','pomme','conserve','jus','the','lait','riz','pates_s','legumes','oeufs']);bqa('TABAC',['chips','chocolat','the']);
+  bqa('BOULANGERIE',['sandwich','croissant','donut','jus']);bqa('KEBAB',['kebab','hotdog','tacos','the']);bqa('CAFÉ',['croissant','donut','sandwich','jus','smoothie']);bqa('PHARMACIE',['proteine','smoothie'])}
+
+/* ---------- effets ---------- */
+function fbuffs(){const p=P();p.buffs=p.buffs||{};return p.buffs}
+function setBuff(k,min){fbuffs()[k]=Math.max(fbuffs()[k]||0,S.min+min)}
+const BUFFN={copieux:[`Bien nourri`,1],sain:[`En forme`,1],cafe:[`Caféiné`,1],nausee:[`Nauséeux`,-2],ivre:[`Éméché`,-1]};
+{const _am=autoMods;autoMods=function(){const m=_am();try{const b=fbuffs();for(const k in b){if(b[k]<=S.min){delete b[k];continue}if(BUFFN[k])m.push(BUFFN[k])}}catch(e){}return m}}
+function poisoned(){const p=P();setBuff('nausee',180);p.fat=Math.min(100,p.fat+10);p.sat=Math.max(0,p.sat-25);log(`Ton ventre se tord. Ce n'était pas frais… Nausées pour quelques heures.`,'bad')}
+function feed(f){const p=P();if(f.sat)p.sat=Math.min(100,p.sat+f.sat);if(f.fat)p.fat=clamp(p.fat+f.fat,0,100);if(f.hum)p.hum=Math.min(100,p.hum+f.hum);if(f.hp)p.hp=Math.min(p.hpMax,p.hp+f.hp);
+  if(f.buff==='copieux'||(f.sat||0)>=60)setBuff('copieux',240);if(f.buff==='sain')setBuff('sain',180);if(f.caf)setBuff('cafe',120);if(f.alc)drinkAlc();if(f.poison&&R()<f.poison)poisoned()}
+function drinkAlc(){const p=P();if(p.alcDay!==dayN()){p.alcDay=dayN();p.alcN=0}p.alcN++;if(p.alcN>=3){setBuff('ivre',150);if(p.alcN===3)log(`La tête te tourne un peu. Tu es éméché.`,'warn')}}
+function eatFD(k){const f=FD[k];const p=P();if(!useItem(k))return;pass(10);feed(f);log(`${f.t||`Tu manges.`}`,'good');renderTop&&renderTop()}
+/* ---------- menus sur place ---------- */
+const MENU={
+  nouilles:[[`Gyoza (6 pièces)`,8,{sat:25,hum:1}],[`Donburi au porc`,18,{sat:65,hum:2}],[`Thé vert`,3,{fat:-5,caf:1}],[`Saké chaud`,7,{hum:1,fat:-2,alc:1}]],
+  bar:[[`Planche apéro`,12,{sat:35,hum:2}],[`Burger maison et frites`,16,{sat:60,hum:2}],[`Cocktail du barman`,14,{hum:2,fat:-2,alc:1}],[`Café serré`,4,{fat:-10,caf:1}]],
+  club:[[`Cocktail fluo`,18,{hum:2,fat:-3,alc:1}],[`Shot de tequila`,6,{hum:1,alc:1}],[`Boisson énergisante`,10,{fat:-20,caf:1}]],
+  hopital:[[`Plateau-repas de la cafétéria`,9,{sat:45,hp:2}],[`Café de la machine`,2,{fat:-8,caf:1}]],
+  KEBAB:[[`Kebab sur place`,9,{sat:60,poison:.05}],[`Assiette kebab-frites`,13,{sat:75,hum:2,poison:.05}],[`Falafels`,8,{sat:45,hp:1}]],
+  'CAFÉ':[[`Expresso`,3,{fat:-10,caf:1}],[`Croissant et café`,6,{sat:15,fat:-8,hum:1,caf:1}],[`Petit-déjeuner complet`,12,{sat:45,hp:3,hum:2,caf:1}]],
+  BOULANGERIE:[[`Sandwich frais du jour`,7,{sat:35}],[`Pâtisserie maison`,4,{sat:15,hum:2}],[`Quiche lorraine`,6,{sat:40}]]};
+function menuChoices(out,L){const p=P();const key=L.bq&&MENU[L.bq]?L.bq:MENU[L.type]?L.type:null;if(!key||L.closed)return;
+  const staff=L.type==='hopital'||ownerHere(L)||(L.type==='bar'||L.type==='club'||L.type==='nouilles')&&isOpen(L);const k=(DMUL[L.d]||1);
+  for(const[n,pr0,f]of MENU[key]){const pr=Math.max(2,Math.round(pr0*k));const ef=[];if(f.sat)ef.push(`faim +${f.sat}`);if(f.fat)ef.push(`fatigue ${f.fat}`);if(f.hum)ef.push(`moral +${f.hum}`);if(f.hp)ef.push(`PV +${f.hp}`);if(f.caf)ef.push(`caféiné 2 h`);if(f.alc)ef.push(`alcool`);
+    const full=(f.sat||0)>0&&p.sat>=95;
+    addC(out,'Sur place',`${n} (${pr} $)`,()=>{if(p.eddies<pr)return;p.eddies-=pr;pass(f.sat?25:10);feed(f);const o=ownerHere(L);if(o){o.op+=1;o.money=(o.money||0)+pr}log(pick([`Tu t'installes et tu savoures.`,`Servi chaud, mangé vite.`,`Ça fait du bien de s'asseoir un moment.`,`Le patron te fait un signe de tête.`])+(f.alc?` Santé !`:''),'good')},
+      {lk:!staff||p.eddies<pr||full,why:!staff?`personne pour te servir`:full?`tu n'as plus faim`:`${pr} $`,rq:ef.join(', ')})}}
+/* ---------- cuisine maison ---------- */
+const RECIP=[
+  {n:`Steak et légumes poêlés`,need:['viande','legumes'],f:{sat:75,hp:6,hum:5,buff:'copieux'}},
+  {n:`Pâtes bolognaise`,need:['pates_s','viande'],f:{sat:70,hum:4,buff:'copieux'}},
+  {n:`Riz sauté aux légumes`,need:['riz','legumes'],f:{sat:55,hp:4,hum:3,buff:'sain'}},
+  {n:`Omelette`,need:['oeufs'],f:{sat:40,hp:2,hum:2}},
+  {n:`Riz aux œufs`,need:['riz','oeufs'],f:{sat:50,hp:2,hum:2}}];
+function cookChoices(out,L){const p=P();if(!((L.type==='maison'||L.type==='appart')&&p.home===L.id))return;
+  for(const r of RECIP){const ok=r.need.every(i=>p.inv[i]);const ef=[`faim +${r.f.sat}`];if(r.f.hp)ef.push(`PV +${r.f.hp}`);if(r.f.hum)ef.push(`moral +${r.f.hum}`);if(r.f.buff)ef.push(r.f.buff==='sain'?'en forme':'bien nourri');
+    addC(out,'Cuisine',`Cuisiner : ${r.n} (45 min, + des restes)`,()=>{for(const i of r.need)useItem(i);pass(45);feed(r.f);p.inv.restes=(p.inv.restes||0)+1;log(`Ça sent bon dans tout l'appartement. ${r.n}, fait maison. Tu en mets une part de côté.`,'good')},
+      {lk:!ok||p.sat>=95,why:!ok?`il te faut : ${r.need.map(i=>FD[i].n.toLowerCase()).join(' + ')}`:`tu n'as plus faim`,rq:ef.join(', ')})}}
+/* ---------- tout brancher ---------- */
+{const _bcF=buildChoices;buildChoices=function(){const out=_bcF();try{if(!S||S.fight||S.enc)return out;const p=P();const L=loc(p.loc);
+  /* manger ce qu'on a sur soi */
+  for(const k in FD){if(!p.inv[k]||FD[k].ing)continue;const f=FD[k];const d=IT[k].desc;addC(out,'Vie',`Manger : ${f.n.toLowerCase()}`,()=>eatFD(k),{lk:p.sat>=95&&(f.sat||0)>0,why:`tu n'as plus faim`,rq:d})}
+  for(const c of out){if(!c||typeof c.label!=='string')continue;
+    if(/^Manger : /.test(c.label)&&p.sat>=95){c.lk=true;c.why=`tu n'as plus faim`}
+    const m=c.label.match(/^Boire : (.*)$/);if(m){const k=Object.keys(DRINK).find(k=>DRINK[k].n.toLowerCase()===m[1]);if(k&&(ALCO.has(k)||CAFF.has(k))){const fn=c.fn;c.fn=function(){fn();if(ALCO.has(k))drinkAlc();if(CAFF.has(k))setBuff('cafe',120)}}}}
+  menuChoices(out,L);cookChoices(out,L)}catch(e){console.error(e)}return out}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
