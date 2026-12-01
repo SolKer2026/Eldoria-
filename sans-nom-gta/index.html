@@ -7015,7 +7015,7 @@ function vmTick(){const now=performance.now();const dt=Math.min(.1,(now-VMLAST)/
   const w=S&&hasW(T3.weapon)?T3.weapon:'poings';
   const br=document.getElementById('bReload');const isG=S&&MAGCAP[w];if(br){const h=!(isG&&TAB==='scene');if(br.hidden!==h)br.hidden=h;const t=VM.anim==='reload'?'Recharge…':'Recharger';if(br.textContent!==t)br.textContent=t}
   if(isG){const bw=document.getElementById('bWeap');if(bw){const t=(WEAP[w].short||w)+' · '+vmAmmoTxt(w);if(bw.textContent!==t)bw.textContent=t}}
-  const show=!!(S&&!TITLE&&TAB==='scene'&&T3.ok&&T3.view==='fps'&&!T3.drive&&!T3.ride&&!SHEET&&!MG&&!GT.pause&&!overlayOpen());
+  const show=!!(S&&!TITLE&&TAB==='scene'&&T3.ok&&T3.view==='fps'&&!T3.drive&&!T3.ride&&!SHEET&&!MG&&!GT.pause&&!overlayOpen()&&!(typeof PSEQ!=='undefined'&&PSEQ.k));
   if(!show){if(AR.cv&&AR.cv.style.display!=='none')AR.cv.style.display='none';return}
   if(!arInit())return;const c=AR.cv;if(c.style.display!=='block')c.style.display='block';
   const por=innerWidth<innerHeight;const s=por?innerWidth/VMW*1.5:Math.min(innerWidth/VMW,innerHeight/VMH)*.86;c.style.right=Math.round(-innerWidth*(por?.14:.02))+'px';
@@ -7151,16 +7151,25 @@ const PCAR={m:null};const PSEQ={k:null,t:0};
 function pcarSync(){if(PCAR.m!==T3.carMesh){PCAR.m=T3.carMesh;PCAR.doors=null}return PCAR.m?PCAR:null}
 function pseqEnd(){const sp=T3.player&&T3.player.userData.sp;if(sp){sp.material.depthTest=false;sp.renderOrder=10}if(T3.player)T3.player.position.y=0;PSEQ.k=null}
 const _enterCarP=enterCar;enterCar=function(){if(PSEQ.k)return;const c=pcarSync();const pl=T3.player&&T3.player.position;
-  if(!c||!pl||!T3.world3||T3.view==='fps'||carDims(c).moto||Math.hypot(c.m.position.x-pl.x,c.m.position.z-pl.z)>6.5){_enterCarP();return}
-  PSEQ.k='in';PSEQ.t=0;PSEQ.x0=pl.x;PSEQ.z0=pl.z;PSEQ.last=null;doorOpen(c,1,true);const sp=T3.player.userData.sp;sp.material.depthTest=true;sp.renderOrder=0};
-const _exitCarP=exitCar;exitCar=function(){const was=T3.drive;_exitCarP();const c=pcarSync();if(!was||!c||!T3.player||!T3.world3||T3.view==='fps'||carDims(c).moto)return;
+  if(!c||!pl||!T3.world3||carDims(c).moto||Math.hypot(c.m.position.x-pl.x,c.m.position.z-pl.z)>6.5){_enterCarP();return}
+  PSEQ.k='in';PSEQ.t=0;PSEQ.x0=pl.x;PSEQ.z0=pl.z;PSEQ.last=null;PSEQ.yaw0=T3.yaw;doorOpen(c,1,true);const sp=T3.player.userData.sp;sp.material.depthTest=true;sp.renderOrder=0};
+const _exitCarP=exitCar;exitCar=function(){const was=T3.drive;_exitCarP();const c=pcarSync();if(!was||!c||!T3.player||!T3.world3||carDims(c).moto)return;
   const end={x:T3.player.position.x,z:T3.player.position.z};const dp=doorPt(c,1);if(!blocked(dp.x,dp.z,.3)){end.x=dp.x;end.z=dp.z}
   PSEQ.k='out';PSEQ.t=0;PSEQ.end=end;PSEQ.last=null;doorOpen(c,1,true);const sp=T3.player.userData.sp;sp.material.depthTest=true;sp.renderOrder=0;T3.player.visible=false};
 function pseqTick(dt){const c=pcarSync();if(c)doorsTick(c,dt);if(!PSEQ.k)return;const g=T3.player;if(!g||!c||!T3.world3){pseqEnd();return}
   /* téléportation extérieure (trajet, fourrière…) : on abandonne l'animation */
   if(PSEQ.last&&Math.hypot(g.position.x-PSEQ.last.x,g.position.z-PSEQ.last.z)>2.5){pseqEnd();return}
   PSEQ.t+=dt;const t=PSEQ.t;const dp=doorPt(c,1),st=seatPt(c,1);
-  if(PSEQ.k==='in'){if(t<.35){const u=t/.35;g.position.set(PSEQ.x0+(dp.x-PSEQ.x0)*u,0,PSEQ.z0+(dp.z-PSEQ.z0)*u);faceTo(g,dp.x-PSEQ.x0,dp.z-PSEQ.z0);animChar(g,true,1)}
+  const fps=T3.view==='fps';
+  if(PSEQ.k==='in'&&fps){/* vue 1re personne : un pas en retrait face à la portière, on la voit s'ouvrir, puis on s'assoit */
+    const D=carDims(c),zc=(D.cab[3]||0)+D.cab[2]*.12;const vp=carPt(c,D.w/2+1.7,zc-.6),look=carPt(c,D.w/2+.35,zc-.2);
+    const face=(px,pz,k)=>{let ty=Math.atan2(-(look.x-px),-(look.z-pz));let d=ty-T3.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));T3.yaw+=d*Math.min(1,dt*k);T3.pitch+=(-.32-T3.pitch)*Math.min(1,dt*k)};
+    if(t<.4){const u=aE(t/.4);g.position.set(PSEQ.x0+(vp.x-PSEQ.x0)*u,0,PSEQ.z0+(vp.z-PSEQ.z0)*u);face(g.position.x,g.position.z,9)}
+    else if(t<.85){g.position.set(vp.x,0,vp.z);face(vp.x,vp.z,9)}
+    else{const u=Math.min(1,(t-.85)/.45);const ex=vp.x+(st.x-vp.x)*aE(u),ez=vp.z+(st.z-vp.z)*aE(u);g.position.set(ex,0,ez);
+      if(u>=1){pseqEnd();g.position.set(c.m.position.x,0,c.m.position.z);_enterCarP();doorOpen(c,1,false,.3);return}}}
+  else if(PSEQ.k==='in'){
+    if(t<.35){const u=t/.35;g.position.set(PSEQ.x0+(dp.x-PSEQ.x0)*u,0,PSEQ.z0+(dp.z-PSEQ.z0)*u);faceTo(g,dp.x-PSEQ.x0,dp.z-PSEQ.z0);animChar(g,true,1)}
     else{const u=Math.min(1,(t-.35)/.5);g.position.set(dp.x+(st.x-dp.x)*u,-.7*u,dp.z+(st.z-dp.z)*u);faceTo(g,st.x-dp.x,st.z-dp.z);animChar(g,false);sitPose(g);
       if(u>=1){pseqEnd();g.position.set(c.m.position.x,0,c.m.position.z);_enterCarP();doorOpen(c,1,false,.2);return}}}
   else{if(t<.28){g.visible=false;g.position.set(st.x,-.7,st.z)}else{g.visible=true;const u=Math.min(1,(t-.28)/.55);const e=PSEQ.end;
