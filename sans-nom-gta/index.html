@@ -8118,13 +8118,13 @@ function tireParams(M,st){const len=M.l||4.3,L=Math.max(2.1,len*.6);const rear=M
   const tall=M.body&&BODY[M.body]&&(BODY[M.body].tall||BODY[M.body].ride>.3);
   const drive=M.moto?'R':(M.off||M.glow||M.body==='suv'||M.body==='toutterrain')?'A':TIRE.RWD.has(M.body)?'R':'F';
   const sporty=['sport','hyper','proto','muscle','gt','coupe','cabrio'].includes(M.body)||M.spoiler;
-  return{L,a:L*rear,b:L*(1-rear),h:tall?.5:.3,drive,sporty,Bf:14,Br:14,rg:sporty?1.08:1.12,C:1.45,kI:.92,lat:1.65,big:len>6}}
+  return{L,a:L*rear,b:L*(1-rear),h:tall?.5:.3,drive,sporty,Bf:14,Br:14,rg:sporty?1.08:1.12,C:1.68,kI:.92,lat:1.65,big:len>6}}
 /* un pas de simulation (unités par masse) — s : {u,v,w,cang}, i : {thr,brk,str,hand}, P : paramètres */
 function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au=Math.abs(u);
-  const dmax=Math.min((P.moto?.6:.7)/(1+Math.pow(au/15,2)),Math.atan(P.L*mu*P.lat*g*1.12/Math.max(16,au*au)));const d=-i.str*dmax;                         /* braquage (gauche positif) */
+  const dmax=Math.min((P.moto?.6:.7)/(1+Math.pow(au/15,2)),Math.atan(P.L*mu*P.lat*g*1.25*(1+au*au*.0004)/Math.max(16,au*au)));const d=-i.str*dmax;                         /* braquage (gauche positif) */
   /* charges sur les essieux, avec transfert longitudinal */
   const ax=s.ax||0;let Nf=g*P.b/P.L-ax*P.h/P.L,Nr=g*P.a/P.L+ax*P.h/P.L;Nf=Math.max(.15*g,Nf);Nr=Math.max(.15*g,Nr);
-  let Dyf=mu*Nf*P.lat*1.12,Dyr=mu*Nr*P.rg*P.lat*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
+  const aero=1+au*au*(P.sporty?.00055:.0004);let Dyf=mu*Nf*P.lat*1.12*aero,Dyr=mu*Nr*P.rg*P.lat*aero*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
   /* forces longitudinales */
   let Fxf=0,Fxr=0;
   if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf*.78:Dxr)*(P.sporty?.8:.7)*(i.str&&P.drive==='F'?.8:1);F=Math.min(F,cap);
@@ -8148,11 +8148,11 @@ function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au
   const Fx=Fxr+Fxf*cd-Fyf*sd-drag,Fy=Fyr+Fxf*sd+Fyf*cd,Mz=P.a*(Fxf*sd+Fyf*cd)-P.b*Fyr;
   let nu=u+(Fx+v*w)*h,nv=v+(Fy-u*w)*h,nw=w+Mz/(P.kI*P.a*P.b)*h;
   /* aide à la stabilité : ramène doucement le lacet vers ce que demande le volant, sauf si on provoque la glisse */
-  {const wt=clamp(u/P.L*Math.tan(d),-mu*P.lat*g/Math.max(3,au),mu*P.lat*g/Math.max(3,au));let esc=(P.sporty?1.9:2.8)*(1+Math.max(0,au-20)/20);if(i.hand)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=1.7;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
+  {const wt=clamp(u/P.L*Math.tan(d),-mu*P.lat*g/Math.max(3,au),mu*P.lat*g/Math.max(3,au));const beta=Math.abs(Math.atan2(v,Math.max(1,au)));let esc=(P.sporty?1.9:2.8)*(1+Math.max(0,au-20)/20)*(beta>.12?.35:1);if(i.hand||i.free)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=1.7;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
   /* à basse vitesse : roulement sans glisse (pas de toupie à l'arrêt) */
   const k=clamp((au-1.2)/2.8,0,1);const wk=nu/P.L*Math.tan(d);nw=wk+(nw-wk)*k;nv=nv*(k+(1-k)*Math.max(0,1-9*h));
   /* limiteur d'angle de glisse (arcade) : on glisse, mais sans partir en toupie, sauf au frein à main */
-  if(Math.abs(nu)>4){const bmax=i.hand?.85:(P.sporty&&i.thr>.5&&P.drive!=='F')?.45:.3;const vb=Math.tan(bmax)*Math.abs(nu);
+  if(Math.abs(nu)>4&&!i.free){const bmax=i.hand?1:(P.sporty&&i.thr>.5&&P.drive!=='F')?.6:(i.thr>.5&&P.drive!=='F')?.45:.34;const vb=Math.tan(bmax)*Math.abs(nu);
     if(Math.abs(nv)>vb){const ex=Math.abs(nv)-vb;nv-=Math.sign(nv)*ex*Math.min(1,7*h);nw-=(nw-nu/P.L*Math.tan(d))*Math.min(1,4*h)}
     if(!i.hand){const wc=mu*P.lat*g*1.5/Math.abs(nu)+.4;nw=clamp(nw,-wc,wc)}}
   if(Math.abs(nu)<.05&&!i.thr&&!i.brk)nu=0;
@@ -8170,7 +8170,7 @@ driveTick=function(dt,mx,mz,m){const c=T3.carMesh;if(!c){T3.drive=false;T3.playe
   const sr=(str?7:8.5)*(1-Math.min(.3,Math.abs(T3.cspd||0)/60));T3.steer=(T3.steer||0)+clamp(str-(T3.steer||0),-sr*dt,sr*dt);
   const a0=T3.cang,f=[Math.sin(a0),Math.cos(a0)],lv=[Math.cos(a0),-Math.sin(a0)];let vx=T3.cvx||0,vz=T3.cvz||0;
   const s={u:vx*f[0]+vz*f[1],v:vx*lv[0]+vz*lv[1],w:T3.yawW||0,cang:a0,ax:T3.tireAx||0};
-  const inp={thr,brk,str:T3.steer,hand:T3.hand?1:0};const n=4,h=dt/n;let slip=0,spin=false;
+  const inp={thr,brk,str:T3.steer,hand:T3.hand?1:0,free:T3.crashT>T3.time};const n=4,h=dt/n;let slip=0,spin=false;
   for(let k=0;k<n;k++){tireStep(s,inp,P,h);slip=Math.max(slip,s.slip||0);spin=spin||s.spin}
   T3.cang=s.cang;T3.yawW=s.w;T3.tireAx=s.ax;
   const nf=[Math.sin(T3.cang),Math.cos(T3.cang)],nl=[Math.cos(T3.cang),-Math.sin(T3.cang)];vx=nf[0]*s.u+nl[0]*s.v;vz=nf[1]*s.u+nl[1]*s.v;
@@ -8205,6 +8205,67 @@ function squealTick(){const on=!!(S&&SND.on&&SND.ac&&SND.nb&&T3.drive&&!GT.pause
 
 /* monter dans un véhicule : il démarre immobile (pas d'élan ni de rotation hérités de la voiture précédente) */
 {const _ec=enterCar;enterCar=function(){T3.cvx=T3.cvz=0;T3.yawW=0;T3.tireAx=0;T3.steer=0;T3.pitchB=0;T3.tilt=0;T3.cspd=0;const r=_ec.apply(this,arguments);T3.cvx=T3.cvz=0;T3.yawW=0;return r}}
+/* ===================== CHOCS AVEC MASSES =====================
+   Chaque véhicule a une masse (citadine ~1 t, berline 1,45 t, SUV 2 t, fourgon 3 t, bus 12 t, moto 220 kg)
+   et une inertie de rotation. Un choc applique une impulsion au point de contact : la quantité de mouvement
+   est conservée, un choc décentré fait tourner, un bus pousse une citadine et pas l'inverse.
+   Les voitures percutées quittent leur file et deviennent des corps libres : elles glissent, tournent,
+   tapent les murs et les autres voitures (carambolages), puis restent sur place comme une vraie épave. */
+const VMASS={kei:750,citadine:1050,hayon:1150,berline:1450,break:1500,limo:2300,coupe:1350,sport:1300,hyper:1350,proto:1250,cabrio:1300,muscle:1650,classic:1750,vintage:1700,gt:1550,shooting:1500,
+  suv:2150,suvc:1600,crossover:1700,toutterrain:2250,minivan:1850,ludospace:1450,pickup:2100,pickup2:2400,van:2300,fourgon:3200,camper:3800,minibus:4200,bus:12000};
+function vMass(m){const u=(m&&m.userData)||{};const M=CARM[u.model]||{};let k=M.moto?220:M.truck?7000:M.tractor?4500:M.buggy?900:(VMASS[M.body]||1450);if(M.armor)k+=700;if(u.tankBody)k=45000;return k}
+function vInertia(m,mass){const d=vehDims(m);return mass*((2*d.hl)**2+(2*d.hw)**2)/12}
+const cr2=(rx,rz,vx,vz)=>rz*vx-rx*vz;
+function obbCorners(o){const out=[];for(const a of[1,-1])for(const b of[1,-1])out.push([o.x+o.fx*o.hl*a+o.rx*o.hw*b,o.z+o.fz*o.hl*a+o.rz*o.hw*b]);return out}
+function contactPt(A,B){let sx=0,sz=0,n=0;for(const p of obbCorners(A))if(pointInObb(B,p[0],p[1],.05)){sx+=p[0];sz+=p[1];n++}for(const p of obbCorners(B))if(pointInObb(A,p[0],p[1],.05)){sx+=p[0];sz+=p[1];n++}
+  return n?[sx/n,sz/n]:[(A.x+B.x)/2,(A.z+B.z)/2]}
+/* impulsion entre deux corps : a/b = {m,I,vx,vz,w,x,z} ; n de b vers a */
+function bodyImpulse(a,b,n,cp,e,mu){const rax=cp[0]-a.x,raz=cp[1]-a.z,rbx=cp[0]-b.x,rbz=cp[1]-b.z;
+  const va=[a.vx+a.w*raz,a.vz-a.w*rax],vb=[b.vx+b.w*rbz,b.vz-b.w*rbx];const rv=[va[0]-vb[0],va[1]-vb[1]];const vn=rv[0]*n[0]+rv[1]*n[1];if(vn>=0)return 0;
+  const ia=1/a.m,ib=b.m===Infinity?0:1/b.m,Ia=1/a.I,Ib=b.I===Infinity?0:1/b.I;
+  const can=cr2(rax,raz,n[0],n[1]),cbn=cr2(rbx,rbz,n[0],n[1]);const j=-(1+e)*vn/(ia+ib+can*can*Ia+cbn*cbn*Ib);
+  const tg=[-n[1],n[0]];const vt=rv[0]*tg[0]+rv[1]*tg[1];const cat=cr2(rax,raz,tg[0],tg[1]),cbt=cr2(rbx,rbz,tg[0],tg[1]);let jt=-vt/(ia+ib+cat*cat*Ia+cbt*cbt*Ib);jt=clamp(jt,-mu*j,mu*j);
+  const J=[n[0]*j+tg[0]*jt,n[1]*j+tg[1]*jt];
+  a.vx+=J[0]*ia;a.vz+=J[1]*ia;a.w+=cr2(rax,raz,J[0],J[1])*Ia;b.vx-=J[0]*ib;b.vz-=J[1]*ib;b.w-=cr2(rbx,rbz,J[0],J[1])*Ib;return-vn}
+function tcOf(mesh){return T3.tcars.find(t=>t.m===mesh)||null}
+/* corps libre d'une voiture de la circulation */
+function physStart(t){if(t.phys)return t.phys;const r=t.m.rotation.y;const v=t.v||0;const m=vMass(t.m);t.phys={vx:Math.sin(r)*v,vz:Math.cos(r)*v,w:0,m,I:vInertia(t.m,m),rest:0,t:0};t.v=0;t.mode='phys';return t.phys}
+function bodyOfTc(t){const P=t.phys;return{m:P.m,I:P.I,vx:P.vx,vz:P.vz,w:P.w,x:t.m.position.x,z:t.m.position.z}}
+function physStep(t,dt){const P=t.phys,m=t.m;P.t+=dt;
+  /* frottement des pneus : glisse latérale freinée fort, roulement freiné (le conducteur freine) */
+  const r=m.rotation.y,f=[Math.sin(r),Math.cos(r)],l=[Math.cos(r),-Math.sin(r)];let fv=P.vx*f[0]+P.vz*f[1],lv=P.vx*l[0]+P.vz*l[1];
+  fv-=Math.sign(fv)*Math.min(Math.abs(fv),5.5*dt);lv-=Math.sign(lv)*Math.min(Math.abs(lv),8.5*dt);P.vx=f[0]*fv+l[0]*lv;P.vz=f[1]*fv+l[1]*lv;
+  P.w-=Math.sign(P.w)*Math.min(Math.abs(P.w),(2.2+Math.abs(P.w)*.8)*dt);
+  const nx=m.position.x+P.vx*dt,nz=m.position.z+P.vz*dt;
+  if(blockedWorld(nx,nz,1)){const bx=blockedWorld(nx,m.position.z,1),bz=blockedWorld(m.position.x,nz,1);if(!bx){m.position.x=nx;P.vz*=-.3}else if(!bz){m.position.z=nz;P.vx*=-.3}else{P.vx*=-.3;P.vz*=-.3}const imp=Math.hypot(P.vx,P.vz);if(imp>4)try{carDamage(m,imp*1.2)}catch(e){}}
+  else{m.position.x=nx;m.position.z=nz}
+  m.rotation.y+=P.w*dt;
+  /* carambolage avec les autres voitures */
+  const A=obbOf(m,vehDims(m));for(const o of T3.tcars){if(o===t||!o.m.parent)continue;const od=vehDims(o.m);if(Math.abs(o.m.position.x-A.x)>A.hl+od.hl+.5||Math.abs(o.m.position.z-A.z)>A.hl+od.hl+.5)continue;const B=obbOf(o.m,od);const h=obbSAT(A,B);if(!h)continue;
+    const bus=!!o.m.userData.bus;const PB=bus?null:physStart(o);const a=bodyOfTc(t),b=bus?{m:Infinity,I:Infinity,vx:0,vz:0,w:0,x:B.x,z:B.z}:bodyOfTc(o);
+    const share=bus?1:b.m/(a.m+b.m);m.position.x+=h.nx*h.d*share;m.position.z+=h.nz*h.d*share;if(!bus){o.m.position.x-=h.nx*h.d*(1-share);o.m.position.z-=h.nz*h.d*(1-share)}
+    const vn=bodyImpulse(a,b,[h.nx,h.nz],contactPt(A,B),.25,.35);P.vx=a.vx;P.vz=a.vz;P.w=a.w;if(PB){PB.vx=b.vx;PB.vz=b.vz;PB.w=b.w;PB.rest=0}if(vn>3){try{sfx('crash');carDamage(m,vn*1.3);if(!bus)carDamage(o.m,vn*1.3)}catch(e){}}}
+  const sp=Math.hypot(P.vx,P.vz);if(sp<.25&&Math.abs(P.w)<.08){P.vx=P.vz=P.w=0;P.rest+=dt}else P.rest=0;
+  /* épave immobile hors de vue depuis longtemps : on la retire (la circulation reprend) */
+  if(P.rest>25&&!onScreen(m.position.x,m.position.z))trDel(t)}
+{const _tc=trCar;trCar=function(t,dt){if(t.phys){physStep(t,dt);return}return _tc(t,dt)}}
+
+/* la voiture du joueur contre la circulation : impulsions avec masses */
+vehCollide=function(c,vx,vz,sp){const po=pcarObb();if(!po)return{vx,vz};const mA=vMass(c);const IA=vInertia(c,mA);
+  for(const t of T3.traffic.slice()){if(!t||!t.userData||t.userData.dead||t===c)continue;const td=vehDims(t);const lim=po.hl+td.hl+.5;if(Math.abs(t.position.x-po.x)>lim||Math.abs(t.position.z-po.z)>lim)continue;
+    const ob=obbOf(t,td);const h=obbSAT(po,ob);if(!h)continue;const tc=tcOf(t);const bus=!!t.userData.bus||!tc;
+    const mB=bus?(t.userData.bus?12000:vMass(t)):vMass(t);const share=bus?1:mB/(mA+mB);
+    c.position.x+=h.nx*(h.d*share+.01);c.position.z+=h.nz*(h.d*share+.01);po.x=c.position.x;po.z=c.position.z;
+    if(!bus){t.position.x-=h.nx*h.d*(1-share);t.position.z-=h.nz*h.d*(1-share)}
+    const a={m:mA,I:IA,vx,vz,w:T3.yawW||0,x:po.x,z:po.z};let b;
+    if(bus)b={m:t.userData.bus?Infinity:mB*3,I:Infinity,vx:0,vz:0,w:0,x:ob.x,z:ob.z};else{const P=tc.phys||{vx:Math.sin(t.rotation.y)*(tc.v||0),vz:Math.cos(t.rotation.y)*(tc.v||0),w:0};b={m:mB,I:vInertia(t,mB),vx:P.vx,vz:P.vz,w:P.w,x:ob.x,z:ob.z}}
+    const vn=bodyImpulse(a,b,[h.nx,h.nz],contactPt(po,ob),.22,.35);vx=a.vx;vz=a.vz;T3.yawW=a.w;
+    if(!bus&&vn>.3){const P=physStart(tc);P.vx=b.vx;P.vz=b.vz;P.w=b.w;P.rest=0}
+    if(vn>2.5){T3.crashT=T3.time+.9;sfx('crash');vib(Math.min(200,40+vn*10));T3.shake=Math.min(.7,vn/22);const k=mB/(mA+mB===Infinity?1:(mA+mB));
+      carDamage(c,vn*1.5*(bus?1:Math.min(1.6,2*mB/(mA+mB))));t.userData.stun=6;t.userData.lastBy=true;if(!bus)carDamage(t,vn*1.5*Math.min(1.6,2*mA/(mA+mB)),true);
+      if(!t.userData.dead&&R()<.6)bubble(t,pick([`« Espèce de chauffard ! »`,`« T'as eu ton permis dans une pochette surprise ? »`,`« Mon assurance va adorer ! »`,`« Mais regarde devant toi ! »`,`« Ma voiture ! »`]),2.6);if(!T3.carMesh)return{vx:0,vz:0}}}
+  return{vx,vz}};
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
