@@ -1663,7 +1663,7 @@ function loop3(){requestAnimationFrame(loop3);const dt=Math.min(CLK3.getDelta(),
     if(!T3.nearCar&&loc(P().loc).type==='rue')for(const g of T3.parked){const d=Math.hypot(g.position.x-pl.position.x,g.position.z-pl.position.z);if(d<b2){b2=d;T3.nearCar={own:false,g}}}}
   T3.xNear=(!T3.near&&!T3.nearCar&&free&&!T3.drive&&!S.fight&&typeof extraNear==='function')?extraNear():null;
   const tgB=T3.near?T3.near.g.position:T3.nearCar?T3.nearCar.g.position:T3.xNear?T3.xNear.pos:null;
-  if(tgB){V3.set(tgB.x,T3.near?3.3:T3.xNear&&!T3.nearCar?3:2.4,tgB.z);V3.project(CAM3);bub.hidden=false;bub.style.left=((V3.x+1)/2*innerWidth)+'px';bub.style.top=((1-V3.y)/2*innerHeight)+'px';const lbl=T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?'Braquer la voiture':'Voler la voiture'):T3.xNear.label;if(bub.textContent!==lbl)bub.textContent=lbl}else bub.hidden=true;
+  if(tgB){V3.set(tgB.x,T3.near?3.3:T3.xNear&&!T3.nearCar?3:2.4,tgB.z);V3.project(CAM3);bub.hidden=false;bub.style.left=((V3.x+1)/2*innerWidth)+'px';bub.style.top=((1-V3.y)/2*innerHeight)+'px';const lbl=T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?(T3.nearCar.tc.mode==='parked'?'Voler la voiture':'Braquer la voiture'):'Voler la voiture'):T3.xNear.label;if(bub.textContent!==lbl)bub.textContent=lbl}else bub.hidden=true;
   /* circulation */
   if(T3.world3)worldTick(dt);else for(const c of T3.traffic){const dir=c.rotation.y===0?1:-1;const ahead=(pl.position.z-c.position.z)*dir;const stop=Math.abs(pl.position.x-c.position.x)<1.8&&ahead>0&&ahead<4.5;if(!stop)c.position.z+=dir*9*dt;if(c.position.z>40)c.position.z=-40;if(c.position.z<-40)c.position.z=40}
   /* pluie */
@@ -5501,7 +5501,7 @@ loop3=function(){requestAnimationFrame(loop3);const dt=Math.min(CLK3.getDelta(),
   if(FP)fpsCam(dt,pl);else{topCamFix();setCock(null);const por=innerWidth<innerHeight,zo=(T3.drive?1.2:1)*(T3.world3?(T3.camZ||1):1);const cx=T3.world3?pl.position.x:pl.position.x*.5;V3.set(cx,(T3.world3?(por?37:28):(por?22:17))*zo,pl.position.z+(T3.world3?(por?18:13):(por?19:11))*zo);CAM3.position.lerp(V3,T3.drive?.16:.08);CAM3.lookAt(cx,0,pl.position.z-(T3.world3?(por?3:1):(por?5:1.5)));if(T3.shake>0){T3.shake-=dt;CAM3.position.x+=(Math.random()-.5)*T3.shake*1.5;CAM3.position.y+=(Math.random()-.5)*T3.shake*1.5}}
   CAM3.updateMatrixWorld();{const e=new THREE.Euler().setFromQuaternion(CAM3.quaternion,'YXZ');T3.camYaw=e.y}
   const tgB=T3.near?T3.near.g.position:T3.nearCar?T3.nearCar.g.position:T3.xNear?T3.xNear.pos:null;
-  if(tgB){V3.set(tgB.x,FP?(T3.near?2.05:T3.xNear&&!T3.nearCar?2.4:1.9):(T3.near?3.3:T3.xNear&&!T3.nearCar?3:2.4),tgB.z);V3.project(CAM3);if(V3.z>1||Math.abs(V3.x)>1.1||Math.abs(V3.y)>1.1)bub.hidden=true;else{bub.hidden=false;bub.style.left=((V3.x+1)/2*innerWidth)+'px';bub.style.top=((1-V3.y)/2*innerHeight)+'px';const lbl=(T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?'Braquer la voiture':'Voler la voiture'):T3.xNear.label)+(FP&&FINE?' [E]':'');if(bub.textContent!==lbl)bub.textContent=lbl}}else bub.hidden=true;
+  if(tgB){V3.set(tgB.x,FP?(T3.near?2.05:T3.xNear&&!T3.nearCar?2.4:1.9):(T3.near?3.3:T3.xNear&&!T3.nearCar?3:2.4),tgB.z);V3.project(CAM3);if(V3.z>1||Math.abs(V3.x)>1.1||Math.abs(V3.y)>1.1)bub.hidden=true;else{bub.hidden=false;bub.style.left=((V3.x+1)/2*innerWidth)+'px';bub.style.top=((1-V3.y)/2*innerHeight)+'px';const lbl=(T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?(T3.nearCar.tc.mode==='parked'?'Voler la voiture':'Braquer la voiture'):'Voler la voiture'):T3.xNear.label)+(FP&&FINE?' [E]':'');if(bub.textContent!==lbl)bub.textContent=lbl}}else bub.hidden=true;
   /* circulation */
   if(T3.world3)worldTick(dt);else for(const c of T3.traffic){const dir=c.rotation.y===0?1:-1;const ahead=(pl.position.z-c.position.z)*dir;const stop=Math.abs(pl.position.x-c.position.x)<1.8&&ahead>0&&ahead<4.5;if(!stop)c.position.z+=dir*9*dt;if(c.position.z>40)c.position.z=-40;if(c.position.z<-40)c.position.z=40}
   /* pluie */
@@ -6195,7 +6195,7 @@ function carAnim(m,dt,own){const u=m.userData;if(!u.look)return;const dx=m.posit
   u.brk=Math.max(0,(u.brk||0)-dt);if(brake)u.brk=.35;
   if(u.mTL)u.mTL.color.setHex(u.brk>0?0xff3030:rev?0xffe8e8:CL.night?0xd01818:0x8a1010);
   if(u.mHL)u.mHL.color.setHex(CL.night?0xffffff:0xd8d0b0);
-  if(u.mInd){const turning=Math.abs(u.steer)>.18&&Math.abs(u.v)>1;const on=(turning||u.hazard)&&((T3.time*3)|0)%2===0;u.mInd.color.setHex(on?0xffa020:0x5a3000)}}
+  if(u.mInd){const turning=Math.abs(u.steer)>.18&&Math.abs(u.v)>1;const on=(turning||u.hazard||u.blink)&&((T3.time*3)|0)%2===0;u.mInd.color.setHex(on?0xffa020:0x5a3000)}}
 function carsLookTick(dt){if(!OPTS.clook||!T3.world)return;cenvTick();const h=hour();CL.night=(T3.outdoor&&(h>=19||h<7))?1:0;
   const b=MATC.cbeam,p=MATC.cpool,r=MATC.crpool;if(b){b.opacity=CL.night?.07:0;p.opacity=CL.night?.22:0;r.opacity=CL.night?.16:0}
   if(T3.carMesh)carAnim(T3.carMesh,dt,true);for(const m of T3.traffic||[])if(m.userData&&!m.userData.dead)carAnim(m,dt,false);for(const c of GT.pcars||[])carAnim(c.m,dt,false);
@@ -6293,18 +6293,18 @@ function lblFade(){if(!LBLS.size)return;const top=T3.view==='top';for(const s of
 /* ---------- braquer une voiture qui roule (ou attend au feu) ---------- */
 function carjack(t){const p=P();if(!T3.world3||T3.drive||!t||!t.m||T3.tcars.indexOf(t)<0)return;
   if(p.inv.voiture&&!(p.car&&p.car.stolen)){showToast(`Tu as déjà une voiture à toi. Laisse-la au garage avant d'en braquer une autre.`,3500);return}
-  const m=t.m,u=m.userData;const x=m.position.x,z=m.position.z,a=m.rotation.y;const mk=u.model||'sedan',col=u.col;const M=CARM[mk]||CARM.sedan||{};
+  const m=t.m,u=m.userData;const x=m.position.x,z=m.position.z,a=m.rotation.y;const mk=u.model||'sedan',col=u.col;const M=CARM[mk]||CARM.sedan||{};const empty=t.mode==='parked';t.gone=true;
   /* l'ancienne voiture volée reste sur place, abandonnée */
   if(p.car&&p.car.stolen){if(T3.carMesh&&T3.carMesh.parent)T3.carMesh.parent.remove(T3.carMesh);if(T3.carMesh)disposeGroup(T3.carMesh);T3.carMesh=null;p.car=null;delete p.inv.voiture}
   T3.tcars.splice(T3.tcars.indexOf(t),1);const i=T3.traffic.indexOf(m);if(i>=0)T3.traffic.splice(i,1);if(m.parent)m.parent.remove(m);disposeGroup(m);
   addItem('voiture');p.car={col,wx:x,wz:z,a,m:mk,hp:u.hp!=null?Math.max(20,u.hp):(M.hp||100),stolen:true};
   const d=distAt(x,z)||loc(p.loc).d;const D=S.dist[d];
-  try{const e=ev(`Tu sors un conducteur de sa voiture à ${D?D.name:'la ville'}.`,{player:true,d,kind:'vol',pub:false});ev(`Braquage de voiture en pleine rue à ${D?D.name:'la ville'}.`,{d,causes:[e],kind:'vol'});addCrime(d,2,e)}catch(e){}
-  p.heat=Math.min(100,p.heat+(M.police?35:6));try{crimeSeen(M.police?20:10)}catch(e){}
+  try{const e=ev(empty?`Tu voles une voiture garée à ${D?D.name:'la ville'}.`:`Tu sors un conducteur de sa voiture à ${D?D.name:'la ville'}.`,{player:true,d,kind:'vol',pub:false});ev(`Braquage de voiture en pleine rue à ${D?D.name:'la ville'}.`,{d,causes:[e],kind:'vol'});addCrime(d,2,e)}catch(e){}
+  p.heat=Math.min(100,p.heat+(M.police?35:empty?3:6));try{crimeSeen(M.police?20:empty?6:10)}catch(e){}
   /* le conducteur s'enfuit en criant */
-  try{const r=ambRunner(x-Math.cos(a)*1.6,z+Math.sin(a)*1.6,T3.player.position.x,T3.player.position.z);if(r)bubble(r.g,pick([`« Ma voiture ! »`,`« Au voleur ! »`,`« Prends-la, prends-la ! »`,`« Appelez la police ! »`]),2.4)}catch(e){console.error(e)}
-  log(`Tu ouvres la portière, tu sors le conducteur et tu prends le volant : ${M.n||'voiture'}.`,'warn');
-  showToast(`<b>${esc(M.n||'Voiture')}</b>${M.t?` · ${esc(M.t)}`:''}<br>Braquée. ${M.police?`Voiture de police : tout le central a ta description.`:`Le conducteur court déjà prévenir la police.`}`,3200);
+  if(!empty)try{const r=ambRunner(x-Math.cos(a)*1.6,z+Math.sin(a)*1.6,T3.player.position.x,T3.player.position.z);if(r)bubble(r.g,pick([`« Ma voiture ! »`,`« Au voleur ! »`,`« Prends-la, prends-la ! »`,`« Appelez la police ! »`]),2.4)}catch(e){console.error(e)}
+  log(empty?`Tu forces la portière et tu fais démarrer le moteur : ${M.n||'voiture'}.`:`Tu ouvres la portière, tu sors le conducteur et tu prends le volant : ${M.n||'voiture'}.`,'warn');
+  showToast(`<b>${esc(M.n||'Voiture')}</b>${M.t?` · ${esc(M.t)}`:''}<br>${empty?'Volée.':'Braquée.'} ${M.police?`Voiture de police : tout le central a ta description.`:empty?`Personne ne t'a vu… a priori.`:`Le conducteur court déjà prévenir la police.`}`,3200);
   vib&&vib(40);sfx&&sfx('click');syncCar();enterCar();save();try{render()}catch(e){}}
 /* passant qui détale (conducteur éjecté, témoin) */
 function ambRunner(x,z,fx,fz){if(!T3.world)return null;const d=distAt(x,z)||loc(P().loc).d;const sx=R()<.5?'F':'M';const j=pick(JOBS);
@@ -6317,17 +6317,192 @@ function ambRunner(x,z,fx,fz){if(!T3.world)return null;const d=distAt(x,z)||loc(
 /* vol d'une voiture garée : elle aussi devient « volée » (peut être abandonnée pour une autre) */
 {const _ocs=onCarStolen;onCarStolen=function(){_ocs.apply(this,arguments);try{if(P().car)P().car.stolen=true}catch(e){}}}
 
-/* circulation : les voitures accidentées repartent après quelques secondes ; un conducteur ralentit et s'arrête quand tu t'approches de sa portière */
-{const _ttG2=trafficTick;trafficTick=function(dt){try{const p=T3.player.position;const foot=!T3.drive&&!T3.ride&&!S.fight;
-  for(const t of T3.tcars){const u=t.m.userData;if(u.stun>0)u.stun=Math.max(0,u.stun-dt);if(foot&&!u.dead){const d=Math.hypot(t.m.position.x-p.x,t.m.position.z-p.z);if(d<3.6)u.stun=Math.max(u.stun||0,.35)}}}catch(e){}return _ttG2(dt)}}
-/* fond de carte préparé en tâche de fond : la carte s'ouvre tout de suite */
-(function(){const ric=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),60));
-  function step(dl){try{if(!S||TITLE){ric(step);return}let n=0;while(n<12&&!miniBaseStep(2)){n++;if(dl&&dl.timeRemaining&&dl.timeRemaining()<4)break}if(MINIROW<miniBase().height)ric(step)}catch(e){}}
-  setTimeout(()=>ric(step),4000)})();
-/* hors de la scène : pas de bulle fantôme, boutons du HUD rangés en haut à droite */
-(function(){const css=document.createElement('style');css.textContent=`body:not(.gta) #gBtns{left:auto;right:max(10px,env(safe-area-inset-right,0px));top:auto!important;bottom:calc(var(--navh,46px) + 10px);width:auto;justify-content:flex-end}body:not(.gta) #gBtns>#bMenu,body:not(.gta) #gBtns>#bView{display:none!important}`;document.head.appendChild(css)})();
+/* ===================== CIRCULATION 2 : VIRAGES EN COURBE, BOUCHONS, STATIONNEMENT ===================== */
+/* Chaque voiture suit sa voie, garde ses distances, ralentit avant de tourner et prend le carrefour en arc de cercle.
+   Heures de pointe, pannes qui bloquent une file, conducteurs qui se garent, descendent, puis reviennent chercher leur voiture. */
+const TR={root:null,init:false,pannT:45,want:20,nPark:0,occ:new Map(),lit:new Map(),obs:[]};
+const LANE=2.6;
+const trHw=(axis,g)=>axis==='z'?hwX(g):hwZ(g);          /* demi-largeur de la rue où l'on roule */
+const trHwc=(axis,k)=>axis==='z'?hwZ(k):hwX(k);         /* demi-largeur de la rue croisée */
+const trOther=axis=>axis==='z'?GZ:GX;
+function trPos(axis,g,dir,p,off){const L=lineV(axis,g);return axis==='z'?{x:L-dir*off,z:p}:{x:p,z:L+dir*off}}
+const trHead=(axis,dir)=>axis==='z'?{x:0,z:dir}:{x:dir,z:0};
+const trRot=(axis,dir)=>axis==='z'?(dir>0?0:Math.PI):(dir>0?Math.PI/2:-Math.PI/2);
+/* courbes de Bézier cubiques, parcourues à vitesse constante */
+function bzP(a,b,c,d,t){const u=1-t;return{x:u*u*u*a.x+3*u*u*t*b.x+3*u*t*t*c.x+t*t*t*d.x,z:u*u*u*a.z+3*u*u*t*b.z+3*u*t*t*c.z+t*t*t*d.z}}
+function bzD(a,b,c,d,t){const u=1-t;return{x:3*u*u*(b.x-a.x)+6*u*t*(c.x-b.x)+3*t*t*(d.x-c.x),z:3*u*u*(b.z-a.z)+6*u*t*(c.z-b.z)+3*t*t*(d.z-c.z)}}
+function trPath(a,b,c,d){const n=16,len=[0];let L=0,pv=a;for(let i=1;i<=n;i++){const q=bzP(a,b,c,d,i/n);L+=Math.hypot(q.x-pv.x,q.z-pv.z);len.push(L);pv=q}return{a,b,c,d,len,L:Math.max(L,.01),n}}
+function trAt(P,s){s=clamp(s,0,P.L);let i=0;while(i<P.n-1&&P.len[i+1]<s)i++;const f=(s-P.len[i])/Math.max(1e-6,P.len[i+1]-P.len[i]);const t=(i+f)/P.n;return{q:bzP(P.a,P.b,P.c,P.d,t),dq:bzD(P.a,P.b,P.c,P.d,t)}}
+const trLerp=(a,b,f)=>({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f});
+
+/* carrefour : clé, feux tricolores (mêmes règles que leur construction) */
+const trNode=(t,gi)=>t.axis==='z'?t.g+','+gi:gi+','+t.g;
+function trLit(t,gi){const a=t.axis==='z'?t.g:gi,b=t.axis==='z'?gi:t.g;const k=a+','+b;let v=TR.lit.get(k);if(v===undefined){const arms=[segV(a,b),segV(a,b-1),segH(b,a),segH(b,a-1)].filter(Boolean).length;const c=cellXZ(GX[a]+hwX(a)+2,GZ[b]+hwZ(b)+2);v=arms>=3&&!!c&&c.zone==='city'&&!c.town;TR.lit.set(k,v)}return v}
+function trNext(t){const o=trOther(t.axis);const ki=idxIn(o,t.p);if(ki<0)return null;const gi=t.dir>0?ki+1:ki;if(gi<0||gi>=o.length)return null;const q=o[gi];const hwc=trHwc(t.axis,gi);return{gi,q,hwc,dE:(q-t.dir*hwc-t.p)*t.dir}}
+/* choix au carrefour : tout droit, à droite, à gauche, demi-tour en cul-de-sac */
+function trChoose(t,gi){const h=trHead(t.axis,t.dir),opts=[];
+  if(segOK(t.axis,t.g,t.dir>0?gi:gi-1))opts.push({axis:t.axis,g:t.g,dir:t.dir,k:'S',w:.56});
+  const oa=t.axis==='z'?'x':'z';
+  for(const dr of[1,-1])if(segOK(oa,gi,dr>0?t.g:t.g-1)){const h2=trHead(oa,dr);const R_=(-h.z*h2.x+h.x*h2.z)>0;opts.push({axis:oa,g:gi,dir:dr,k:R_?'R':'L',w:R_?.25:.19})}
+  if(!opts.length)return{axis:t.axis,g:t.g,dir:-t.dir,k:'U'};
+  let s=0;for(const o of opts)s+=o.w;let r=Math.random()*s;for(const o of opts){r-=o.w;if(r<=0)return o}return opts[0]}
+/* trajectoire dans le carrefour */
+function trTurn(t,o,gi){const q=trOther(t.axis)[gi],hwc=trHwc(t.axis,gi),hwo=trHw(t.axis,t.g);const h=trHead(t.axis,t.dir);
+  const E=trPos(t.axis,t.g,t.dir,q-t.dir*hwc,LANE);let X,p2,B,C;
+  if(o.k==='S'){p2=q+t.dir*hwc;X=trPos(t.axis,t.g,t.dir,p2,LANE);B=trLerp(E,X,1/3);C=trLerp(E,X,2/3)}
+  else if(o.k==='U'){p2=q-t.dir*hwc;X=trPos(t.axis,t.g,-t.dir,p2,LANE);const f=hwc+1.6;B={x:E.x+h.x*f,z:E.z+h.z*f};C={x:X.x+h.x*f,z:X.z+h.z*f}}
+  else{const L0=lineV(t.axis,t.g);p2=L0+o.dir*hwo;X=trPos(o.axis,o.g,o.dir,p2,LANE);const K=h.x===0?{x:E.x,z:X.z}:{x:X.x,z:E.z};B=trLerp(E,K,.62);C=trLerp(X,K,.62)}
+  return{P:trPath(E,B,C,X),kind:'turn',k:o.k,axis:o.axis,g:o.g,dir:o.dir,p:p2,node:trNode(t,gi),eAxis:t.axis,eDir:t.dir}}
+const TRV={S:99,R:4.2,L:5.6,U:3};
+
+/* ---------- placement ---------- */
+function trPlace(t){const m=t.m;if(t.mode==='path'){const r=trAt(t.path.P,t.s);m.position.set(r.q.x,0,r.q.z);if(Math.hypot(r.dq.x,r.dq.z)>1e-4)m.rotation.y=Math.atan2(r.dq.x,r.dq.z)}
+  else{const q=trPos(t.axis,t.g,t.dir,t.p,t.mode==='lane'?LANE:t.off);m.position.set(q.x,0,q.z);m.rotation.y=trRot(t.axis,t.dir)}}
+
+/* ---------- apparition ---------- */
+function trMk(axis,g,dir,p,mode){const pos=trPos(axis,g,dir,p,LANE);const cp=carPickR(distAt(pos.x,pos.z)||'kabuki',Math.random);const m=carM(T3.wroot,0,0,cp.mk,cp.col,0);const M=CARM[cp.mk]||{};
+  const main=trHw(axis,g)>=8;const vmax=Math.min(main?rnd(11,14.5):rnd(8,11.5),(M.vmax||16)*.75);
+  const t={m,axis,g,dir,p,v:mode==='lane'?vmax*rnd(.5,.9):0,vmax,len:M.l||4.4,mode,off:LANE,wait:0,yw:0,s:0};
+  if(mode==='parked'){t.off=trHw(axis,g)-1.2;t.parkT=rnd(20,140)}
+  trPlace(t);T3.tcars.push(t);T3.traffic.push(m);return t}
+function trFree(x,z,r){for(const o of T3.tcars)if(Math.hypot(o.m.position.x-x,o.m.position.z-z)<r)return false;for(const g of T3.parked||[])if(Math.hypot(g.position.x-x,g.position.z-z)<r-.5)return false;return true}
+function trSegOK(axis,g,p,margin){const o=trOther(axis);const k=idxIn(o,p);if(k<0||!segOK(axis,g,k))return false;return p>o[k]+trHwc(axis,k)+margin&&p<o[k+1]-trHwc(axis,k+1)-margin}
+function trSpawn(vis){const pl=T3.player.position;
+  for(let n=0;n<24;n++){const axis=Math.random()<.5?'x':'z';const arr=axis==='z'?GX:GZ;const g=idxIn(arr,axis==='z'?pl.x:pl.z)+ri(-2,2);if(g<0||g>=arr.length)continue;
+    const along=(axis==='z'?pl.z:pl.x)+(Math.random()<.5?-1:1)*rnd(vis?6:16,74);if(!trSegOK(axis,g,along,2.5))continue;
+    const parked=Math.random()<.1&&TR.nPark<TR.want*.35;const dir=Math.random()<.5?1:-1;const q=trPos(axis,g,dir,along,parked?trHw(axis,g)-1.2:LANE);
+    if(Math.hypot(q.x-pl.x,q.z-pl.z)<(vis?9:16))continue;if(!vis&&onScreen(q.x,q.z))continue;if(!trFree(q.x,q.z,parked?7.6:9))continue;
+    return trMk(axis,g,dir,along,parked?'parked':'lane')}return null}
+function trDel(t){const i=T3.tcars.indexOf(t);if(i>=0)T3.tcars.splice(i,1);const j=T3.traffic.indexOf(t.m);if(j>=0)T3.traffic.splice(j,1);if(t.m.parent)t.m.parent.remove(t.m);disposeGroup(t.m);t.gone=true}
+function trTarget(){const p=T3.player.position;const c=cellXZ(p.x,p.z);if(!c)return 0;const h=S.min%1440/60,w=wd();
+  const rush=w<5&&((h>=7.5&&h<9.5)||(h>=17&&h<19.5))?1.6:1;const base=c.zone==='city'?(c.town?10:34):13;const cap=OPTS.gq==='bas'?16:OPTS.gq==='haut'?44:32;
+  return Math.round(clamp(base*Math.max(.22,flowAt('rue',Math.floor(h),w))*rush,3,cap))}
+
+/* ---------- conducteurs à pied ---------- */
+function trPed(x,z){if(!T3.world)return null;const d=distAt(x,z)||loc(P().loc).d;const sx=R()<.5?'F':'M';const j=pick(JOBS);
+  const n=mkNpc({tmp:true,role:'civil',d,sexe:sx,job:j[sx==='F'?1:0],det:pick(DETAILS)});n.palKey=Math.floor(Math.random()*40);n.amb=true;
+  const g=charGroup(texFor(n));g.position.set(x,0,z);T3.world.add(g);const a={g,n,wander:true,wait:0};T3.amb.push(a);initRing(a,{});if(!a.ring){a.tx=x;a.tz=z}return a}
+const trDoor=t=>trPos(t.axis,t.g,t.dir,t.p,trHw(t.axis,t.g)+.7);
+/* le conducteur revient : il marche jusqu'à sa portière (ou découvre que sa voiture a disparu) */
+{const _atTR=ambTick;ambTick=function(dt){const go=T3.amb.filter(a=>a.goCar);if(go.length)T3.amb=T3.amb.filter(a=>!a.goCar);try{_atTR(dt)}finally{if(go.length)T3.amb.push(...go)}
+  for(const a of go){const t=a.goCar,g=a.g;const D=a.door;const dx=D.x-g.position.x,dz=D.z-g.position.z,d=Math.hypot(dx,dz);
+    if(d<.45){a.goCar=null;if(!t.gone&&T3.tcars.includes(t)&&t.mode==='parked'){ambRemove(a);t.drv=null;t.ready=true}
+      else{bubble(g,pick([`« Ma voiture ?! »`,`« Où est ma voiture ? »`,`« On m'a volé ma caisse ! »`]),2.6);a.leaving=true;a.home=null;try{goHome(a,0)}catch(e){}}continue}
+    const s=Math.min(d,1.45*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;faceTo(g,dx,dz);animChar(g,true,.9)}}}
+function trCallDriver(t){const D=trDoor(t);const pl=T3.player.position;
+  if(t.drv&&T3.amb.includes(t.drv)&&Math.hypot(t.drv.g.position.x-D.x,t.drv.g.position.z-D.z)<12){t.drv.goCar=t;t.drv.door=D;t.drv.busy=false;return}
+  if(!onScreen(t.m.position.x,t.m.position.z)&&Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z)>25){t.ready=true;return}
+  for(const sg of[1,-1]){const sp=trPos(t.axis,t.g,t.dir,t.p+sg*rnd(9,14),trHw(t.axis,t.g)+2);if(blockedWorld(sp.x,sp.z,.4))continue;const a=trPed(sp.x,sp.z);if(a){a.goCar=t;a.door=D;t.drv=a;return}}
+  t.ready=true}
+
+/* ---------- se garer / repartir ---------- */
+function trTryPark(t,dE){const ps=t.p+t.dir*Math.min(rnd(9,15),dE-7);if(!trSegOK(t.axis,t.g,ps,6))return false;const off=trHw(t.axis,t.g)-1.2;const X=trPos(t.axis,t.g,t.dir,ps,off);if(!trFree(X.x,X.z,7.6))return false;
+  const E={x:t.m.position.x,z:t.m.position.z},h=trHead(t.axis,t.dir),L=Math.abs(ps-t.p);
+  t.path={P:trPath(E,{x:E.x+h.x*L*.5,z:E.z+h.z*L*.5},{x:X.x-h.x*L*.45,z:X.z-h.z*L*.45},X),kind:'park',axis:t.axis,g:t.g,dir:t.dir,p:ps,off};t.mode='path';t.s=0;t.m.userData.blink=true;return true}
+function trUnpark(t){const nx=trNext(t);let pe=t.p+t.dir*9;if(nx&&nx.dE<9.5)pe=t.p+t.dir*Math.max(3,nx.dE-.5);
+  for(const o of T3.tcars){if(o===t||o.mode==='parked')continue;const rx=o.m.position.x-t.m.position.x,rz=o.m.position.z-t.m.position.z;const h=trHead(t.axis,t.dir);const a=rx*h.x+rz*h.z,lat=Math.abs(rx*h.z-rz*h.x);if(lat<5&&a>-16&&a<8)return false}
+  const pl=T3.player.position;if(T3.drive&&T3.carMesh&&Math.hypot(T3.carMesh.position.x-t.m.position.x,T3.carMesh.position.z-t.m.position.z)<12)return false;
+  const E={x:t.m.position.x,z:t.m.position.z},X=trPos(t.axis,t.g,t.dir,pe,LANE),h=trHead(t.axis,t.dir),L=Math.abs(pe-t.p);
+  t.path={P:trPath(E,{x:E.x+h.x*1.4,z:E.z+h.z*1.4},{x:X.x-h.x*L*.55,z:X.z-h.z*L*.55},X),kind:'unpark',axis:t.axis,g:t.g,dir:t.dir,p:pe};t.mode='path';t.s=0;t.v=1;t.ready=false;t.m.userData.blink=false;return true}
+
+/* ---------- obstacles devant la voiture ---------- */
+function trObs(){const O=TR.obs;O.length=0;
+  for(const t of T3.tcars)O.push({t,x:t.m.position.x,z:t.m.position.z,half:t.len/2,w:1.75});
+  for(const c of GT.pcars||[])O.push({x:c.m.position.x,z:c.m.position.z,half:2.3,w:1.8});
+  if(T3.drive&&T3.carMesh){const M=CARM[T3.carMesh.userData.model]||{};O.push({x:T3.carMesh.position.x,z:T3.carMesh.position.z,half:(M.l||4.4)/2,w:1.85,me:true})}
+  else if(T3.player)O.push({x:T3.player.position.x,z:T3.player.position.z,half:.45,w:1.6,me:true});
+  const pl=T3.player.position;for(const a of T3.amb||[]){const g=a.g;if(Math.abs(g.position.x-pl.x)>70||Math.abs(g.position.z-pl.z)>70)continue;O.push({x:g.position.x,z:g.position.z,half:.4,w:1.45,ped:true})}
+  if(T3.bus&&T3.bus.m)O.push({x:T3.bus.m.position.x,z:T3.bus.m.position.z,half:5,w:2})}
+function trGap(t,ghost,ghostPed){const m=t.m;const hx=Math.sin(m.rotation.y),hz=Math.cos(m.rotation.y);const px=m.position.x,pz=m.position.z;let gap=99,who=null;const inBox=t.mode==='path'&&t.path.kind==='turn';
+  for(const o of TR.obs){if(o.t===t)continue;if(ghost&&!o.me&&!o.ped)continue;if(ghostPed&&o.ped)continue;
+    if(inBox&&o.t&&o.t.mode==='path'&&o.t.path.node===t.path.node){const r2=o.t.m.rotation.y;if(hx*Math.sin(r2)+hz*Math.cos(r2)<.5&&(t.path.t0||0)<=(o.t.path.t0||0))continue}if(o.t&&o.t.mode==='parked'&&t.mode!=='path')continue;const rx=o.x-px,rz=o.z-pz;if(rx*rx+rz*rz>420)continue;const a=rx*hx+rz*hz;if(a<=0)continue;if(Math.abs(rx*hz-rz*hx)>o.w)continue;const g=a-t.len/2-o.half;if(g<gap){gap=g;who=o}}
+  return{gap,who}}
+const trStopV=(gap,mg)=>gap<=mg?0:Math.min(Math.sqrt(2*5.5*(gap-mg)),(gap-mg)*1.7);
+
+/* ---------- une voiture, une image ---------- */
+function trCar(t,dt){const u=t.m.userData;if(u.dead)return;
+  if(t.mode==='parked'){t.parkT-=dt;if(t.parkT<=0&&!t.ready&&!(t.drv&&t.drv.goCar)){t.parkT=1e9;trCallDriver(t)}if(t.ready){u.blink=true;if(!trUnpark(t))t.wait+=dt}trPlace(t);return}
+  let tgt=t.vmax,stop=99;
+  if(t.mode==='lane'){const nx=trNext(t);
+    if(!nx){t.dir=-t.dir;t.p+=t.dir*.1;trPlace(t);return}
+    if(t.nxG!==nx.gi){t.nxG=nx.gi;t.nx=trChoose(t,nx.gi);t.nxP=trTurn(t,t.nx,nx.gi);t.parkTry=false}
+    u.blink=(t.nx.k==='L'||t.nx.k==='R')&&nx.dE<26;
+    tgt=Math.min(tgt,Math.sqrt(TRV[t.nx.k]**2+2*3.2*Math.max(0,nx.dE)));
+    /* feux, carrefour encombré, priorité à gauche */
+    const stopLine=nx.dE-t.len/2-.9;let hold=false,yieldW=false;
+    if(nx.dE<16){if(trLit(t,nx.gi)){const st=tlState(t.axis);if(st==='r'||(st==='y'&&stopLine>t.v*t.v/(2*6)+.5))hold=true}
+      if(!hold&&nx.dE<9){const key=trNode(t,nx.gi);const occ=TR.occ.get(key)||[];
+        if(occ.some(o=>o.eAxis!==t.axis))yieldW=true;
+        else if(!trLit(t,nx.gi)){const h=trHead(t.axis,t.dir),rx_=-h.z,rz_=h.x;for(const o of T3.tcars){if(o===t||o.mode!=='lane'||o.axis===t.axis||o.nxG==null||trNode(o,o.nxG)!==key)continue;const ho=trHead(o.axis,o.dir);if(ho.x*rx_+ho.z*rz_>-.5)continue;const on=trNext(o);if(on&&on.dE<7&&on.dE>-1){yieldW=true;break}}}
+        else if(t.nx.k==='L'){if(occ.some(o=>o.eAxis===t.axis&&o.eDir!==t.dir&&o.k!=='L'))yieldW=true;else for(const o of T3.tcars){if(o===t||o.mode!=='lane'||o.axis!==t.axis||o.g!==t.g||o.dir===t.dir||o.nxG!==nx.gi||(o.nx&&o.nx.k==='L'))continue;const on=trNext(o);if(on&&on.dE>-1&&on.dE<15&&o.v>.8){yieldW=true;break}}}}}
+    if(!hold&&nx.dE<9&&t.nxP){const X=t.nxP.P.d,H=trHead(t.nxP.axis,t.nxP.dir);for(const o of T3.tcars){if(o===t||o.mode==='parked'||o.v>2.2)continue;const rx=o.m.position.x-X.x,rz=o.m.position.z-X.z;const a=rx*H.x+rz*H.z;if(a>-2.5&&a<t.len/2+o.len/2+2.5&&Math.abs(rx*H.z-rz*H.x)<1.8){hold=true;break}}}
+    if(yieldW){t.yw+=dt;if(t.yw>6)yieldW=false}else if(!hold)t.yw=0;
+    if(hold||yieldW)stop=Math.min(stop,stopLine);
+    /* envie de se garer */
+    if(!t.parkTry&&nx.dE>17&&t.v>2.5&&TR.nPark<TR.want*.35&&Math.random()<dt*.03){t.parkTry=true;const c=cellXZ(t.m.position.x,t.m.position.z);if(c)trTryPark(t,nx.dE)}
+    if(t.mode==='lane'&&nx.dE<=0&&!hold&&!yieldW){const over=-nx.dE;t.path=t.nxP||trTurn(t,t.nx,nx.gi);t.nxP=null;t.path.t0=TR.clock;t.mode='path';t.s=Math.min(over,t.path.P.L*.5)}}
+  if(t.mode==='path'){const k=t.path.kind;const rem=t.path.P.L-t.s;
+    if(k==='turn')tgt=Math.min(tgt,TRV[t.path.k]);else if(k==='park'){tgt=Math.min(tgt,4,Math.sqrt(2*2.4*rem)+.15)}else tgt=Math.min(tgt,4.5)}
+  /* qui est devant ? */
+  const ghost=t.wait>14||(t.mode==='path'&&t.wait>3);const G=trGap(t,ghost,t.wait>7);stop=Math.min(stop,G.gap);
+  tgt=Math.min(tgt,trStopV(stop,G.who&&G.who.ped?1.6:1.8));
+  if(T3.player&&!T3.drive&&!T3.ride&&!S.fight&&Math.hypot(t.m.position.x-T3.player.position.x,t.m.position.z-T3.player.position.z)<3.6)tgt=0;
+  if(t.broken>0){t.broken-=dt;tgt=0;u.hazard=true;if(t.broken<=0)u.hazard=false}
+  if(u.stun>0)tgt=0;
+  t.v+=clamp(tgt-t.v,-9.5*dt,2.6*dt);if(tgt<.05&&stop<.6)t.v=0;if(t.v<0)t.v=0;
+  if(t.v<.3)t.wait+=dt;else t.wait=0;
+  /* klaxon dans les bouchons */
+  if(t.wait>6&&!t.broken&&Math.random()<dt*.12){const pl=T3.player.position;if(Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z)<22){bubble(t.m,pick([`« Tuuut ! »`,`« Ça avance pas ! »`,`« Allez, bouge ! »`,`« On n'a pas toute la journée ! »`]),1.8);t.wait=3}}
+  /* avancer */
+  if(t.mode==='lane')t.p+=t.dir*t.v*dt;
+  else{t.s+=t.v*dt;if(t.s>=t.path.P.L){const P=t.path;const over=Math.max(0,t.s-P.P.L);t.axis=P.axis;t.g=P.g;t.dir=P.dir;t.p=P.p;
+      if(P.kind==='park'){t.mode='parked';t.off=P.off;t.v=0;t.parkT=rnd(25,110);u.blink=false;t.ready=false;const D=trPos(t.axis,t.g,t.dir,t.p,trHw(t.axis,t.g)+2);if(!blockedWorld(D.x,D.z,.3)){const a=trPed(D.x,D.z);if(a){t.drv=a}}}
+      else{t.mode='lane';t.p+=t.dir*over;t.nxG=null;u.blink=false}t.path=null}}
+  trPlace(t)}
+
+/* ---------- pannes : une voiture bloque sa file, le bouchon se forme derrière ---------- */
+function trPanne(){const pl=T3.player.position;const c=cellXZ(pl.x,pl.z);if(!c||c.zone!=='city')return;
+  const cand=T3.tcars.filter(t=>t.mode==='lane'&&!t.broken&&(()=>{const d=Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z);return d>22&&d<70})());if(!cand.length)return;
+  const t=pick(cand);t.broken=rnd(35,80);t.m.userData.hazard=true;
+  for(let k=1;k<=5;k++){const p=t.p-t.dir*(t.len+3.2)*k;if(!trSegOK(t.axis,t.g,p,1))break;const q=trPos(t.axis,t.g,t.dir,p,LANE);if(onScreen(q.x,q.z)||!trFree(q.x,q.z,4.6))continue;const n=trMk(t.axis,t.g,t.dir,p,'lane');n.v=0;n.nxG=t.nxG;n.nx=t.nx}}
+
+/* ---------- autoroutes (inchangées) ---------- */
+function trHwy(dt){const p=T3.player.position;
+  for(const h of T3.hcars.slice()){const pts=HPTS[h.h];h.f+=h.dir*h.v*dt/Math.max(1,Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]));const k=Math.floor(h.f);
+    if(k<0||k>=pts.length-1){T3.wroot.remove(h.m);disposeGroup(h.m);T3.hcars.splice(T3.hcars.indexOf(h),1);T3.traffic.splice(T3.traffic.indexOf(h.m),1);continue}
+    const a=pts[k],b=pts[k+1],u=h.f-k;const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;const x=a[0]+dx*u-dz/L*2.6*h.dir,z=a[1]+dz*u+dx/L*2.6*h.dir;h.m.position.set(x,0,z);
+    const ry=Math.atan2(dx*h.dir,dz*h.dir);let d=ry-h.m.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));h.m.rotation.y+=d*Math.min(1,dt*3);
+    if(Math.hypot(x-p.x,z-p.z)>140){T3.wroot.remove(h.m);disposeGroup(h.m);T3.hcars.splice(T3.hcars.indexOf(h),1);T3.traffic.splice(T3.traffic.indexOf(h.m),1)}}
+  if(T3.hcars.length<5&&Math.random()<dt*.8){const l=HSEG.get(Math.floor(p.x/TT)+','+Math.floor(p.z/TT))||HSEG.get(Math.floor(p.x/TT+1)+','+Math.floor(p.z/TT));if(l&&l.length){const s=pick(l);const cp=carPickR(distAt(p.x,p.z)||'badlands',Math.random);const m=carM(T3.wroot,0,0,cp.mk,cp.col,0);const dir=Math.random()<.5?1:-1;T3.hcars.push({m,h:s.h,f:s.k+(dir>0?-6:6),dir,v:rnd(13,17)});T3.traffic.push(m)}}}
+
+/* ---------- niveau de détail : les petites pièces des voitures lointaines ne sont plus dessinées ---------- */
+const _lodV=new THREE.Vector3(),_lodS=new THREE.Vector3();
+function carLodList(m){const u=m.userData;if(u.lod)return u.lod;const a=[],b=[];m.updateMatrixWorld(true);m.traverse(o=>{if(!o.isMesh||o===m)return;let q=o.parent;while(q&&q!==m){if(q===u.bar)return;q=q.parent}if(u.bar&&o.parent===u.bar)return;
+  if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();o.getWorldScale(_lodS);const r=o.geometry.boundingSphere.radius*Math.max(_lodS.x,_lodS.y,_lodS.z);if(r<.35)a.push(o);else if(r<.6)b.push(o)});return u.lod=[a,b]}
+function carLod(m,lvl){const u=m.userData;if(u.lodL===lvl)return;u.lodL=lvl;const L=carLodList(m);
+  L.forEach((arr,i)=>{const hide=lvl>i;for(const o of arr){if(hide){if(o.visible){o.visible=false;o.userData.lodHid=true}}else if(o.userData.lodHid){o.visible=true;o.userData.lodHid=false}}})}
+let LODT=0;function lodTick(dt){LODT-=dt;if(LODT>0)return;LODT=.25;const c=CAM3.position;const k=OPTS.gq==='bas'?.7:OPTS.gq==='haut'?1.4:1;
+  const f=m=>{if(!m||!m.parent)return;m.getWorldPosition(_lodV);const d=_lodV.distanceTo(c);carLod(m,d>58*k?2:d>26*k?1:0)};
+  for(const m of T3.traffic||[])f(m);for(const g of T3.parked||[])f(g);for(const c2 of GT.pcars||[])f(c2.m)}
+/* ---------- boucle de la circulation ---------- */
+trafficTick=function(dt){tlUpdate(dt);if(!T3.wroot||!T3.player)return;TR.clock=(TR.clock||0)+dt;const pl=T3.player.position;
+  if(TR.root!==T3.wroot){TR.root=T3.wroot;TR.init=true;TR.occ.clear()}
+  /* nettoyage au loin */
+  for(const t of T3.tcars.slice()){const d=Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z);if(d>115||(d>82&&!onScreen(t.m.position.x,t.m.position.z))||(t.wait>22&&d>30&&!onScreen(t.m.position.x,t.m.position.z)))trDel(t)}
+  /* carrefours occupés */
+  TR.occ.clear();for(const t of T3.tcars)if(t.mode==='path'&&t.path.kind==='turn'){const k=t.path.node;let a=TR.occ.get(k);if(!a)TR.occ.set(k,a=[]);a.push(t.path)}
+  trObs();for(const t of T3.tcars.slice()){try{trCar(t,dt)}catch(e){console.error(e);trDel(t)}}
+  /* densité : heures de pointe, nuit calme */
+  const want=trTarget();TR.want=want;TR.nPark=T3.tcars.filter(t=>t.mode==='parked').length;const moving=T3.tcars.length-TR.nPark;
+  if(TR.init){let n=0;while(T3.tcars.length<want&&n++<want*3)trSpawn(true);TR.init=false}
+  else for(let k=0;k<3&&moving<want&&T3.tcars.length<want*1.4;k++)if(!trSpawn(false))break;
+  if(TR.nPark>want*.45){const far=T3.tcars.filter(t=>t.mode==='parked'&&!onScreen(t.m.position.x,t.m.position.z)).sort((a,b)=>b.m.position.distanceTo(pl)-a.m.position.distanceTo(pl))[0];if(far)trDel(far)}
+  TR.pannT-=dt;if(TR.pannT<=0){TR.pannT=rnd(60,140);trPanne()}
+  try{lodTick(dt)}catch(e){}
+  trHwy(dt)};
+
 /* ---------- boucle ---------- */
-{const _lpG2=loop3;loop3=function(){_lpG2();try{if(TAB!=='scene'||!S||TITLE){const b=document.getElementById('bubble');if(b&&!b.hidden)b.hidden=true}if(S&&T3.ok&&TAB==='scene'&&T3.world){lblFade();const b=document.getElementById('bubble');if(b&&b.hidden&&(T3.near||T3.nearCar||T3.xNear)&&!SHEET&&!MG&&!S.fight&&!T3.drive&&!overlayOpen()){/* cible hors champ (derrière la caméra) : la bulle reste accessible en bas de l'écran */const lbl=T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?'Braquer la voiture':'Voler la voiture'):T3.xNear.label;if(b.textContent!==lbl)b.textContent=lbl;b.style.left=(innerWidth/2)+'px';b.style.top=(innerHeight*.66)+'px';b.hidden=false}
+{const _lpG2=loop3;loop3=function(){_lpG2();try{if(TAB!=='scene'||!S||TITLE){const b=document.getElementById('bubble');if(b&&!b.hidden)b.hidden=true}if(S&&T3.ok&&TAB==='scene'&&T3.world){lblFade();const b=document.getElementById('bubble');if(b&&b.hidden&&(T3.near||T3.nearCar||T3.xNear)&&!SHEET&&!MG&&!S.fight&&!T3.drive&&!overlayOpen()){/* cible hors champ (derrière la caméra) : la bulle reste accessible en bas de l'écran */const lbl=T3.near?charLabel(T3.near.n):T3.nearCar?(T3.nearCar.own?'Monter dans ta voiture':T3.nearCar.tc?(T3.nearCar.tc.mode==='parked'?'Voler la voiture':'Braquer la voiture'):'Voler la voiture'):T3.xNear.label;if(b.textContent!==lbl)b.textContent=lbl;b.style.left=(innerWidth/2)+'px';b.style.top=(innerHeight*.66)+'px';b.hidden=false}
     if(b){const j=!!(T3.nearCar&&T3.nearCar.tc)&&!b.hidden;if(b.classList.contains('jack')!==j)b.classList.toggle('jack',j);if(!b.hidden){const hw=b.offsetWidth/2+8,x=parseFloat(b.style.left)||0,y=parseFloat(b.style.top)||0;const cx=clamp(x,hw,innerWidth-hw),cy=clamp(y,b.offsetHeight+70,innerHeight-120);if(cx!==x)b.style.left=cx+'px';if(cy!==y)b.style.top=cy+'px'}}}}catch(e){console.error(e)}}}
 
 /* ===================== DÉMARRAGE ===================== */
