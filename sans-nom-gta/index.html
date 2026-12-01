@@ -6699,16 +6699,16 @@ function mkKnife(w,m){const R=grp(null);const parts={};const pap=w==='papillon';
   f.rotation.set(-1.1,.35,.5);abm(h,[0,-.8,1],[.9,-3.2,3.2],1.2,1.1,'skin');abm(h,[.7,-2.8,2.8],[3.2,-11,9],2.0,1.8,'sleeve');
   return{root:R,parts,fam:'knife',base:{yaw:0,pitch:0,roll:0,x:5.4,y:-5.8,z:-12}}}
 /* ARMES LONGUES DE CORPS À CORPS */
-function mkLong(w,m){const R=grp(null);const parts={};const sw=grp(R);parts.swing=sw;const f=fist(sw,0,0,0);f.rotation.set(-.15,0,.75);
+function mkLong(w,m){const R=grp(null);const parts={};const sw=grp(R);parts.swing=sw;const f=fist(sw,0,0,0);f.rotation.set(-.32,0,.06);
   const t=grp(f,0,0,0);
-  if(w==='batte'){cy(t,0,7,0,0,.5,8,'wood');const b=grp(t,0,0,0);const c=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.55,13,8),arMat('wood'));c.position.y=8;b.add(c);c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry,46),arMat('wood').userData.edge));for(let k=0;k<6;k++)abx(t,-1.25,1.25,9+k*1.5,9.2+k*1.5,-.1,.1,'dark',false);abx(t,-.5,.5,-2,-1.4,-.5,.5,'rubber')}
+  if(w==='batte'){cy(t,0,7,0,0,.5,8,'wood');const b=grp(t,0,0,0);const c=new THREE.Mesh(new THREE.CylinderGeometry(1.05,.55,13,8),arMat('wood'));c.position.y=8;b.add(c);c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry,46),arMat('wood').userData.edge));for(let k=0;k<6;k++){const r=.62+.07*k;abx(t,-r-.2,r+.2,6+k*1.4,6.2+k*1.4,-.1,.1,'dark',false)}abx(t,-.5,.5,-2,-1.4,-.5,.5,'rubber')}
   else if(w==='machette'){abx(t,-.45,.45,-2,2.5,-.45,.45,'rubber');abx(t,-.1,.1,2.5,15,-1.1,.9,'steel');abx(t,-.11,.11,10,15,-1.1,-.6,'white',false);abx(t,-.1,.1,14,15.6,-1.0,.2,'steel')}
   else if(w==='katana'){abx(t,-.45,.45,-3,3,-.45,.45,'rubber');cy(t,0,3.2,-.25,.25,1.2,10,'gold');const b=apiv(t,0,3.4,0,.06);abx(b,-.08,.08,3.4,12,-.45,.4,'steel');const b2=apiv(b,0,12,0,.05);abx(b2,-.08,.08,12,20,-.42,.36,'steel');abx(b2,-.09,.09,12,20,-.44,-.36,'glow',false);abx(b,-.09,.09,3.4,12,-.47,-.39,'glow',false)}
   else if(w==='hache'){abx(t,-.45,.45,-2,13,-.4,.4,'red');const hd=grp(t,0,12,0);abx(hd,-.35,.35,-1,1.2,-.7,3.2,'steel');abx(hd,-.2,.2,-1.6,1.8,2.6,3.4,'white',false);abx(hd,-.35,.35,-.6,.8,-2.6,-.7,'steel')}
   else if(w==='matraque'){cy(t,0,6,0,0,.5,8,'rubber');const c=new THREE.Mesh(new THREE.CylinderGeometry(.45,.5,12,8),arMat('rubber'));c.position.y=6;t.add(c);abx(t,-.55,.55,11.5,12.6,-.55,.55,'blue');parts.tip=new THREE.Vector3(0,12.4,0)}
   else if(w==='marteau'){const c=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,15,8),arMat('dark'));c.position.y=6;t.add(c);const hd=grp(t,0,13,0);abx(hd,-1.6,1.6,-1.6,1.6,-3.6,3.6,'metal');abx(hd,-1.62,1.62,-.4,.4,-3.0,3.0,'blue',false);abx(hd,-1.8,1.8,-1.8,1.8,-3.8,-3.4,'dark');abx(hd,-1.8,1.8,-1.8,1.8,3.4,3.8,'dark');parts.tip=new THREE.Vector3(0,13,0)}
   parts.tipObj=t;const arm=grp(R);parts.arm2=arm;abm(arm,[0,-.8,1],[.9,-3.2,3.2],1.2,1.1,'skin');abm(arm,[.7,-2.8,2.8],[3.2,-11,9],2.0,1.8,'sleeve');
-  return{root:R,parts,fam:'long',base:{yaw:0,pitch:0,roll:0,x:6.2,y:-6.2,z:-13}}}
+  return{root:R,parts,fam:'long',base:{yaw:0,pitch:0,roll:0,x:7.6,y:-8.6,z:-17}}}
 /* GRENADES */
 function mkNade(w,m){const R=grp(null);const parts={};const h=grp(R);parts.hand=h;const f=fist(h,0,0,0);f.rotation.set(-.4,.3,.4);
   const g=grp(h,-.3,1.8,-1.4);parts.nade=g;
@@ -6829,7 +6829,7 @@ function anFists(o,k,t){const P=o.parts;const side=AR.side||1;const q=k==='fire'
   const f=side>0?P.R:P.L;f.position.x+=(side>0?-4.2:4.2)*q;f.position.y+=2.6*q;f.position.z+=-9*q;return{pose:{}}}
 function anKnife(o,k,t){const P=o.parts;const q=k==='fire'?kf(t,[[0,0],[.07,1],[.16,.8],[.32,0]]):0;P.hand.position.set(-3.2*q,1.8*q,-8*q);P.hand.rotation.set(-.3*q,0,.4*q);return{pose:{}}}
 function anLong(o,k,t){const P=o.parts;let wind=0,str=0;if(k==='fire'){wind=kf(t,[[0,0],[.1,1],[.14,1],[.26,0]]);str=kf(t,[[.1,0],[.24,1],[.32,1],[.5,0]])}
-  P.swing.rotation.set(-.7*str+.15*wind,.2*str,.45*wind-1.9*str);P.swing.position.set(-4.5*str+1.2*wind,1.2*wind+1.2*str,-3.5*str+1.5*wind);P.arm2.position.copy(P.swing.position);P.arm2.rotation.set(-.2*str,0,-.35*str+.1*wind);
+  P.swing.rotation.set(-.35*str+.12*wind,.35*str,-.4*wind+1.65*str);P.swing.position.set(-7*str+1.4*wind,1.6*wind-.6*str,-3*str+1.2*wind);P.arm2.position.copy(P.swing.position);P.arm2.rotation.set(-.15*str,0,.3*str-.1*wind);
   let sp=0;if(P.tip&&k==='fire'&&t>.2&&t<.34)sp=1;return{pose:{},spark:sp}}
 function anNade(o,k,t){const Q=o.parts;let pos=[0,0,0],rot=0,vis=true,pin=true;const left=(P().inv[o.w]||0)>0;
   if(k==='fire'){pin=t<.2;const w=aE(aS(t,.2,.45)),th=aE(aS(t,.45,.6)),r=aE(aS(t,.6,.85)),u=aE(aS(t,.85,.95));
