@@ -138,7 +138,7 @@ def model(st):
     return T
 
 ATT=dict(supp=True,holo=True)
-BASE=dict(yaw=.4,pitch=-.04,roll=.16,x=8.6,y=-5.9,z=-18)
+BASE=dict(yaw=.1,pitch=0,roll=.03,x=6.5,y=-5.7,z=-18.5)
 def to_cam(p,ps):
     c=BASE;p=ry(p,c['yaw']+ps.get('yaw',0));p=rx(p,c['pitch']+ps.get('pitch',0));p=rz(p,c['roll']+ps.get('roll',0))
     return (p[0]+c['x']+ps.get('x',0),p[1]+c['y']+ps.get('y',0),p[2]+c['z']+ps.get('z',0))
@@ -213,7 +213,7 @@ FIRE=[dict(),
       dict(slide=.5,pose=lerp({},KICK,.1),casings=[(6.0,6.2,-6.4,3.7)],smoke=3),
       dict()]
 # --- rechargement : on bascule l'arme, le chargeur tombe, la main gauche en amène un neuf, puis on arme la culasse
-RP=dict(yaw=1.0,pitch=.15,roll=.12,y=11,z=-17,x=-3.5)
+RP=dict(yaw=1.2,pitch=.15,roll=.12,y=11,z=-17.5,x=-.6)
 RACK=dict(pitch=.12,roll=.05,yaw=-.06,y=1.4,z=.6,x=-.8)
 def rp(t,**k):d=dict(pose=lerp({},RP,ease(t)),wrist=.5*ease(t));d.update(k);return d
 REL=[rp(.35),rp(.7),rp(1),rp(1,mag=3),rp(1,mag=3,magDrop=5),rp(1,mag=3,magDrop=16),
