@@ -8377,7 +8377,10 @@ driveTick=function(dt,mx,mz,m){const c=T3.carMesh;if(!c){T3.drive=false;T3.playe
   for(const i of[0,1])V.setSteeringValue(-T3.steer*dmax,i);
   /* adhérence des pneus (plus faible à l'arrière au frein à main) et appui aéro */
   const aero=1+sp*sp*(st.M.body==='hyper'||st.M.body==='proto'||st.M.body==='sport'?.0006:.0004);
-  for(let i=0;i<V.wheelInfos.length;i++){const rear=i>=2;V.wheelInfos[i].frictionSlip=3.4*mu*aero*(rear&&T3.hand?.38:1)*(rear?1.04:1)}
+  const hb=T3.hand&&Math.abs(vf)>3;
+  for(let i=0;i<V.wheelInfos.length;i++){const rear=i>=2;V.wheelInfos[i].frictionSlip=3.4*mu*aero*(rear&&hb?.12:1)*(rear?1.04:1)}
+  /* frein à main + volant : l'arrière part, la voiture pivote (tête-à-queue possible) */
+  if(hb&&Math.abs(T3.steer)>.15){const wT=-T3.steer*clamp(Math.abs(vf)/7,1,2.6);b.angularVelocity.y+=(wT-b.angularVelocity.y)*Math.min(1,dt*3.2)}
   b.applyForce(new CANNON.Vec3(0,-s.mass*sp*sp*.004,0));
   b.applyForce(new CANNON.Vec3(-b.velocity.x*Math.abs(b.velocity.x)*.4*s.hw,0,-b.velocity.z*Math.abs(b.velocity.z)*.4*s.hw));
   /* simulation */
@@ -8402,6 +8405,19 @@ driveTick=function(dt,mx,mz,m){const c=T3.carMesh;if(!c){T3.drive=false;T3.playe
 /* changement de lieu : on repart d'un monde propre */
 {const _ew=enterWorld;enterWorld=function(){try{if(PH.world){for(const b of[...PH.world.bodies])PH.world.removeBody(b);PH.world=null;PH.veh=null;PH.chassis=null;PH.stat.clear();PH.kin.clear();PH.dyn.clear()}}catch(e){}return _ew.apply(this,arguments)}}
 {const _xc=exitCar;exitCar=function(){const r=_xc.apply(this,arguments);try{if(PH.veh&&!T3.drive)phDropVehicle()}catch(e){}return r}}
+
+
+/* ===================== PHARES : SEULEMENT MOTEUR ALLUMÉ =====================
+   Voiture garée, épave, ta voiture quand tu en sors, barrages : phares et feux éteints, pas de faisceau. */
+function carLights(m,on){const u=m.userData;if(!u||!u.look)return;u.lightsOn=on;
+  if(!u.lightObjs){u.lightObjs=[];m.traverse(o=>{if(o.isMesh&&(o.material===MATC.cbeam||o.material===MATC.cpool||o.material===MATC.crpool))u.lightObjs.push(o)})}
+  for(const o of u.lightObjs)o.visible=on;if(!on){if(u.mHL)u.mHL.color.setHex(CL.night?0x34342e:0xb4b2a8);if(u.mTL)u.mTL.color.setHex(CL.night?0x2a0606:0x6a1010)}}
+function carIsOn(m){const u=m.userData||{};if(u.dead)return false;if(m===T3.carMesh)return!!T3.drive;if((GT.pcars||[]).some(c=>c.m===m))return true;if(u.bus)return true;
+  const t=T3.tcars&&T3.tcars.find(x=>x.m===m);if(t)return t.mode!=='parked'&&!t.phys;return false}
+{const _cd=carDress;carDress=function(g,mk,own){const r=_cd(g,mk,own);try{carLights(g,false)}catch(e){}return r}}
+{const _cl=carsLookTick;carsLookTick=function(dt){_cl(dt);if(!OPTS.clook||!T3.world)return;try{const seen=new Set();
+  for(const m of[T3.carMesh,...(T3.traffic||[]),...(GT.pcars||[]).map(c=>c.m),...(T3.parked||[])]){if(!m||seen.has(m))continue;seen.add(m);const on=carIsOn(m);if(on)m.userData.lightsOn=true;else carLights(m,false);
+    if(on&&m.userData.lightObjs)for(const o of m.userData.lightObjs)o.visible=true}}catch(e){console.error(e)}}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
