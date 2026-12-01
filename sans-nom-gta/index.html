@@ -8037,6 +8037,76 @@ function vehCollide(c,vx,vz,sp){const po=pcarObb();if(!po)return{vx,vz};
     if(vn<0){vx-=1.4*vn*h.nx;vz-=1.4*vn*h.nz;vx*=.88;vz*=.88}}
   return{vx,vz}}
 
+/* ===================== CONDUITE 2 =====================
+   - virages limités par l'adhérence : on ne peut pas dépasser ~0,9 g en courbe, donc plus on va vite,
+     plus le rayon de braquage est grand (fini la toupie à 70 km/h) ; inertie de lacet
+   - moteur : poussée forte à bas régime, résistance de l'air, frein moteur, freins puissants
+   - dérapage : la vitesse garde sa direction, les pneus la ramènent ; frein à main = l'arrière décroche
+   - murs : on glisse le long au lieu de s'arrêter net, dégâts selon la vitesse d'impact
+   - caisse qui plonge au freinage, se cabre à l'accélération, prend du roulis ; motos qui se penchent
+   - son moteur avec passage des rapports ; vitesses de pointe relevées */
+{const _cs=carStats;carStats=function(){const s=_cs();return Object.assign({},s,{vmax:s.vmax*1.25,acc:s.acc*1.12})}}
+driveTick=function(dt,mx,mz,m){const c=T3.carMesh;if(!c){T3.drive=false;T3.player.visible=true;return}
+  const st=carStats();const M=st.M;const hpk=c.userData.hp<c.userData.hpMax*.3?.75:1;
+  const off=T3.world3&&!onRoad(c.position.x,c.position.z)&&!cellXZ(c.position.x,c.position.z);const offk=off&&!M.off?.62:1;
+  const wet=S.weather===`pluie battante`||S.weather===`orage`;
+  const moto=!!M.moto,len=M.l||4.3,big=len>6;
+  /* commandes */
+  let thr=(keys3.z||keys3.w||keys3.arrowup)?1:0,brk=(keys3.s||keys3.arrowdown)?1:0,str=((keys3.d||keys3.arrowright)?1:0)-((keys3.q||keys3.a||keys3.arrowleft)?1:0);
+  if(JOY){thr=clamp(-JOY.dy*1.4,0,1);brk=clamp(JOY.dy*1.4,0,1);str=Math.abs(JOY.dx)<.12?0:clamp(JOY.dx*1.2,-1,1)}
+  const fx=Math.sin(T3.cang),fz=Math.cos(T3.cang);let vx=T3.cvx||0,vz=T3.cvz||0;let fwd=vx*fx+vz*fz;const f0=fwd;
+  const vmax=st.vmax*hpk*offk;const mu=clamp(st.grip/10,.65,1.4)*(off&&!M.off?.75:1)*(wet?.82:1);
+  /* volant : plus lent et moins de braquage à haute vitesse */
+  const sr=(str?4.4:6.5)*(1-Math.min(.35,Math.abs(fwd)/50));T3.steer=(T3.steer||0)+clamp(str-(T3.steer||0),-sr*dt,sr*dt);
+  /* longitudinal */
+  if(thr){if(fwd<-.5)fwd+=Math.min(-fwd,(13*mu+2)*dt);else{const k=Math.max(.06,1-Math.pow(Math.max(0,fwd)/vmax,2));fwd+=st.acc*hpk*offk*thr*k*(fwd<6?1.15:1)*dt}}
+  if(brk){if(fwd>.5)fwd-=Math.min(fwd,(9.5*mu+1.5)*dt);else fwd=Math.max(-7.5,fwd-st.acc*.45*dt)}
+  if(!thr&&!brk){const drag=.7+.012*fwd*fwd+(off?2.5:0);fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),drag*dt)}
+  else fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),.004*fwd*fwd*dt);
+  if(T3.hand)fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),3.2*dt);
+  fwd=clamp(fwd,-7.5,vmax);
+  /* lacet : géométrie de direction, plafonné par l'adhérence */
+  const Lw=Math.max(2.2,len*.6);const maxA=(moto?.5:.58)*(1-Math.min(.55,Math.abs(fwd)/42));
+  let tgt=fwd/Lw*Math.tan(T3.steer*maxA);const aLat=12*mu*(big?.7:1);const cap=aLat/Math.max(2.5,Math.abs(fwd));
+  tgt=T3.hand?clamp(tgt*1.55,-cap*2.4,cap*2.4):clamp(tgt,-cap,cap);
+  T3.yawV=(T3.yawV||0)+(tgt-(T3.yawV||0))*Math.min(1,dt*(big?4:7));T3.cang-=T3.yawV*dt;
+  const nfx=Math.sin(T3.cang),nfz=Math.cos(T3.cang);fwd=vx*nfx+vz*nfz+(fwd-f0);let lat=vx*nfz-vz*nfx;fwd=clamp(fwd,-7.5,vmax);
+  /* adhérence latérale : la voiture glisse un peu puis reprend sa trajectoire */
+  const gk=(T3.hand?1.1:7.2)*mu*(big?.75:1);lat*=Math.exp(-gk*dt);fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),Math.abs(lat)*(T3.hand?.12:.3)*dt);
+  vx=nfx*fwd+nfz*lat;vz=nfz*fwd-nfx*lat;
+  const sp=Math.hypot(vx,vz);
+  if(!T3.world3&&loc(P().loc).type==='rue'){const nz=c.position.z+vz*dt;if(nz<-38.5||nz>29.5){T3.cvx=T3.cvz=0;T3.cspd=0;c.position.z=clamp(c.position.z,-37.8,28.8);openSheet({mode:'route'});return}}
+  /* murs : glisser le long */
+  const x0=c.position.x,z0=c.position.z,nx=x0+vx*dt,nz=z0+vz*dt;
+  if(blockedVeh(nx,nz)){let imp;const bx=blockedVeh(nx,z0),bz=blockedVeh(x0,nz);
+    const kt=1-Math.min(.5,1.6*dt);if(!bx&&bz){imp=Math.abs(vz);vz*=-.1;vx*=kt;c.position.x=nx}else if(!bz&&bx){imp=Math.abs(vx);vx*=-.1;vz*=kt;c.position.z=nz}else{imp=sp;vx*=-.22;vz*=-.22}
+    if(bx!==bz&&Math.hypot(vx,vz)>2){const ta=Math.atan2(vx,vz);const fa=fwd>=0?ta:ta+Math.PI;let da=fa-T3.cang;da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(da)<1.3){T3.cang+=da*Math.min(1,dt*4);T3.yawV*=.6}}
+    if(imp>5&&!(T3.wallT>T3.time)){T3.wallT=T3.time+.4;sfx('crash');vib(80);carDamage(c,(imp-4)*1.6);T3.shake=Math.min(.6,imp/35)}}
+  else{c.position.x=nx;c.position.z=nz}
+  if(!T3.carMesh){T3.cspd=0;T3.cvx=T3.cvz=0;return}
+  {const r=vehCollide(c,vx,vz,sp);vx=r.vx;vz=r.vz;if(!T3.carMesh){T3.cspd=0;return}}
+  T3.cvx=vx;T3.cvz=vz;fwd=vx*nfx+vz*nfz;lat=vx*nfz-vz*nfx;const aF=(fwd-(T3.cspd||0))/Math.max(dt,1e-3);T3.cspd=fwd;
+  /* caisse : tangage, roulis ; moto : inclinaison */
+  c.rotation.order='YXZ';
+  T3.pitchB=(T3.pitchB||0)+(clamp(-aF*.0055,-.055,.07)-(T3.pitchB||0))*Math.min(1,dt*5);
+  const roll=moto?clamp(-T3.yawV*fwd*.03-T3.steer*Math.min(1,Math.abs(fwd)/8)*.15,-.55,.55):clamp(T3.yawV*fwd*.0065-lat*.012,-.09,.09);
+  T3.tilt+=(roll-T3.tilt)*Math.min(1,dt*(moto?6:5));c.rotation.set(moto?0:T3.pitchB,T3.cang,T3.tilt);
+  if((Math.abs(lat)>2.8||(T3.hand&&sp>5))&&sp>6&&T3.world3)skidMark(c,T3.cang);
+  const pc=P().car;pc.wx=c.position.x;pc.wz=c.position.z;pc.a=T3.cang;T3.player.position.copy(c.position);
+  if(sp>4.5)for(const ch of[...T3.chars.values()]){if(ch.ko)continue;if(pcarHitPt(ch.g.position.x,ch.g.position.z))runOver(ch,sp)}
+  T3.engThr=thr;T3.engV=Math.abs(fwd);T3.engMax=vmax};
+
+/* ---------- son moteur : régime qui monte, chute au passage du rapport ---------- */
+function engTick(){const on=!!(S&&SND.on&&SND.ac&&T3.drive&&T3.carMesh&&!GT.pause&&TAB==='scene');const ac=SND.ac;
+  if(!on){if(GT.engG)GT.engG.gain.value=0;return}
+  if(!GT.engO){GT.engO=ac.createOscillator();GT.engO.type='sawtooth';GT.engO2=ac.createOscillator();GT.engO2.type='square';const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;GT.engF=f;GT.engG=ac.createGain();GT.engG.gain.value=0;
+    const g2=ac.createGain();g2.gain.value=.35;GT.engO.connect(f);GT.engO2.connect(g2).connect(f);f.connect(GT.engG).connect(ac.destination);GT.engO.start();GT.engO2.start()}
+  const M=CARM[T3.carMesh.userData.model]||{};const v=T3.engV||0,vm=Math.max(10,T3.engMax||20);const n=M.moto?5:M.body==='bus'?4:5;const step=vm/n;const g=Math.min(n-1,Math.floor(v/step));const r=(v-g*step)/step;
+  const rpm=.22+r*.78*(g?1:1)+(T3.engThr?.08:0);const base=M.moto?70:M.body==='bus'||(M.l||4)>6?32:M.body==='hyper'||M.body==='proto'||M.body==='sport'?55:42;
+  const f=base*(1+rpm*2.2);const t=ac.currentTime;GT.engO.frequency.setTargetAtTime(f,t,.04);GT.engO2.frequency.setTargetAtTime(f*.5,t,.04);GT.engF.frequency.setTargetAtTime(500+rpm*1400,t,.05);
+  GT.engG.gain.setTargetAtTime(.022+(T3.engThr?.03:.008)+Math.min(.02,v*.0008),t,.06)}
+{const _lpE=loop3;loop3=function(){_lpE();try{engTick()}catch(e){}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
