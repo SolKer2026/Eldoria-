@@ -6853,7 +6853,11 @@ function arRender(w,kind,t){const o=arModel(w);const b=o.base;o.root.position.se
   if(AR.flash.visible&&o.parts.muzzle){_w1.copy(o.parts.muzzle);o.root.localToWorld(_w1);AR.flash.position.copy(_w1);const d=-_w1.z;AR.flash.scale.setScalar(fs*d*.12);
     if(st.two&&o.parts.muzzle2){_w2.copy(o.parts.muzzle2);o.root.localToWorld(_w2);AR.flash2.position.copy(_w2);AR.flash2.scale.copy(AR.flash.scale);AR.flash2.visible=true}}
   if(st.back&&o.parts.back){_w2.copy(o.parts.back);o.root.localToWorld(_w2)}
-  const sm=st.sm||0;AR.smoke.forEach((s,i)=>{const on=sm>i*.5&&i<6;s.visible=on;if(on&&o.parts.muzzle){_w1.copy(o.parts.muzzle);o.root.localToWorld(_w1);const u=sm-i*.5;s.position.set(_w1.x-u*.6,_w1.y+u*1.6,_w1.z);s.scale.setScalar((1+u*.9)*(o.fam==='launcher'?3:1.2));s.material.opacity=Math.max(0,.55-u*.15)}});
+  /* fumée de canon : seulement quand l'arme est chaude (plusieurs tirs rapprochés), elle monte encore un moment après */
+  const ht=(VM.heat&&VM.heat[w])||0;const hi=clamp((ht-.35)/.65,0,1);const now=performance.now()/1000;
+  if(o.parts.muzzle){_w1.copy(o.parts.muzzle);o.root.localToWorld(_w1)}
+  AR.smoke.forEach((s,i)=>{const on=hi>.02&&!!o.parts.muzzle&&i<Math.ceil(2+hi*4);s.visible=on;if(!on)return;const u=(now*.55+i/6)%1;
+    s.position.set(_w1.x-u*1.2+Math.sin(now*1.7+i*2.1)*.5*u,_w1.y+.4+u*6,_w1.z+u*.6);s.scale.setScalar((1.4+u*2.6)*(1+hi*.6));s.material.opacity=hi*.42*(1-u)*Math.min(1,u/.28)});
   if(st.back){AR.smoke.forEach((s,i)=>{if(i<3){s.visible=true;s.position.set(_w2.x+i*1.2,_w2.y-i*.8,_w2.z-i);s.scale.setScalar(5*(st.back)+i);s.material.opacity=.5*st.back}})}
   /* étincelle électrique */
   AR.spark.visible=!!st.spark;if(st.spark&&o.parts.tip){_w1.copy(o.parts.tip);o.parts.tipObj.localToWorld(_w1);AR.spark.position.copy(_w1);AR.spark.scale.setScalar(-_w1.z*.12)}
@@ -6866,7 +6870,8 @@ function arRender(w,kind,t){const o=arModel(w);const b=o.base;o.root.position.se
   AR.r.autoClear=false;AR.r.render(AR.fx,AR.cam);AR.r.autoClear=true}
 
 /* ---------- jeu : chargeurs, tir, rechargement, commandes, affichage ---------- */
-const VM={anim:null,t:0,w:null,shots:0,swings:0,eq:false};
+const VM={anim:null,t:0,w:null,shots:0,swings:0,eq:false,heat:{}};
+const HEATUP={pistol:.17,revolver:.22,smg:.075,rifle:.085,pump:.3,double:.42,sniper:.34,launcher:.6};
 function magCap(w){const c=MAGCAP[w];if(!c)return 0;return wm(w).mag&&c>2?Math.round(c*1.6):c}
 function magOf(w){const p=P();const W=WEAP[w];if(!W||!W.ammo||!MAGCAP[w])return 0;p.magL=p.magL||{};const tot=p.inv[W.ammo]||0;if(p.magL[w]==null)p.magL[w]=Math.min(magCap(w),tot);if(p.magL[w]>tot)p.magL[w]=tot;return p.magL[w]}
 function vmAmmoTxt(w){const W=WEAP[w];const tot=P().inv[W.ammo]||0;const m=magOf(w);return `${m} / ${tot-m}`}
@@ -6880,6 +6885,7 @@ function vmBefore(w,force){const W=WEAP[w];if(VM.anim==='reload')return false;if
 function vmSnap(w){const W=WEAP[w]||{};const p=P();return{s:VM.shots,sw:VM.swings,am:W.ammo?(p.inv[W.ammo]||0):0,it:p.inv[w]||0}}
 function vmAfter(w,b){const W=WEAP[w];if(!W)return;const p=P();const fired=VM.shots>b.s||VM.swings>b.sw||(W.ammo&&(p.inv[W.ammo]||0)<b.am)||((W.stack||W.gren)&&(p.inv[w]||0)<b.it);if(!fired)return;
   if(MAGCAP[w]){p.magL=p.magL||{};p.magL[w]=Math.max(0,magOf(w)-1)}
+  if(W.gun&&!W.thrown){VM.heat=VM.heat||{};VM.heat[w]=Math.min(1.2,(VM.heat[w]||0)+(HEATUP[FAMILY[w]]||.15))}
   VM.anim='fire';VM.t=0;VM.w=w;VM.dur=DUR.fire[FAMILY[w]||'fists']||.3;if(FAMILY[w]==='fists')AR.side=-(AR.side||-1);
   if(T3.view==='fps'&&W.gun)T3.pitch=clamp((T3.pitch||0)+(SNIPERS.has(w)||FAMILY[w]==='double'?.05:.022),-1.35,1.3);
   if(MAGCAP[w]&&p.magL[w]===0&&(p.inv[W.ammo]||0)>0)setTimeout(()=>{try{if(hasW(w)&&T3.weapon===w&&magOf(w)===0)vmReload(w)}catch(e){}},Math.round(VM.dur*1000)+120)}
@@ -6904,6 +6910,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 let VMLAST=performance.now(),VMSZ='';
 function vmTick(){const now=performance.now();const dt=Math.min(.1,(now-VMLAST)/1000);VMLAST=now;
   if(VM.anim){VM.t+=dt;if(VM.t>=VM.dur){if(VM.anim==='reload')vmReloadDone();VM.anim=null}}
+  for(const k in VM.heat){VM.heat[k]=Math.max(0,VM.heat[k]-dt*.13);if(!VM.heat[k])delete VM.heat[k]}
   if(VM.anim&&(!hasW(VM.w)||T3.weapon!==VM.w))VM.anim=null;
   const w=S&&hasW(T3.weapon)?T3.weapon:'poings';
   const br=document.getElementById('bReload');const isG=S&&MAGCAP[w];if(br){const h=!(isG&&TAB==='scene');if(br.hidden!==h)br.hidden=h;const t=VM.anim==='reload'?'Recharge…':'Recharger';if(br.textContent!==t)br.textContent=t}
