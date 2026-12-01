@@ -6546,10 +6546,10 @@ function trCar(t,dt){const u=t.m.userData;if(u.dead)return;
   /* qui est devant ? */
   const ghost=t.wait>14||(t.mode==='path'&&t.wait>3);const G=trGap(t,ghost,t.wait>7);stop=Math.min(stop,G.gap);
   tgt=Math.min(tgt,trStopV(stop,G.who&&G.who.ped?1.6:1.8));
-  if(T3.player&&!T3.drive&&!T3.ride&&!S.fight&&Math.hypot(t.m.position.x-T3.player.position.x,t.m.position.z-T3.player.position.z)<3.6)tgt=0;
+  let hard=false;if(T3.player&&!T3.drive&&!T3.ride&&!S.fight&&Math.hypot(t.m.position.x-T3.player.position.x,t.m.position.z-T3.player.position.z)<5){tgt=0;hard=true}
   if(t.broken>0){t.broken-=dt;tgt=0;u.hazard=true;if(t.broken<=0)u.hazard=false}
   if(u.stun>0)tgt=0;
-  t.v+=clamp(tgt-t.v,-9.5*dt,2.6*dt);if(tgt<.05&&stop<.6)t.v=0;if(t.v<0)t.v=0;
+  t.v+=clamp(tgt-t.v,-(hard?22:9.5)*dt,2.6*dt);if(tgt<.05&&stop<.6)t.v=0;if(t.v<0)t.v=0;
   if(t.v<.3)t.wait+=dt;else t.wait=0;
   /* klaxon dans les bouchons */
   if(t.wait>6&&!t.broken&&Math.random()<dt*.12){const pl=T3.player.position;if(Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z)<22){bubble(t.m,pick([`« Tuuut ! »`,`« Ça avance pas ! »`,`« Allez, bouge ! »`,`« On n'a pas toute la journée ! »`]),1.8);t.wait=3}}
