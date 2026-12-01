@@ -8127,7 +8127,7 @@ function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au
   let Dyf=mu*Nf*P.lat*1.12,Dyr=mu*Nr*P.rg*P.lat*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
   /* forces longitudinales */
   let Fxf=0,Fxr=0;
-  if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf:Dxr)*(P.sporty?.8:.7);F=Math.min(F,cap);
+  if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf*.78:Dxr)*(P.sporty?.8:.7)*(i.str&&P.drive==='F'?.8:1);F=Math.min(F,cap);
     if(P.drive==='A'){Fxf=F*.45;Fxr=F*.55}else if(P.drive==='F')Fxf=F;else Fxr=F}
   if(i.thr&&u<=-.5){const B=Math.min(13,(Dxf+Dxr)*.9);Fxf+=B*.6;Fxr+=B*.4}
   if(i.brk&&u>.5){const B=Math.min(9.5*mu,(Dxf+Dxr)*.72);Fxf-=B*.68;Fxr-=B*.32}
