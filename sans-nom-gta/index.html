@@ -7253,7 +7253,7 @@ function aiRoadBusy(x0,z0,x1,z1){const sx=x1-x0,sz=z1-z0,sl2=sx*sx+sz*sz||1,mx=(
 {const _ac=animChar;animChar=function(g,moving,speed=1,mode){if(!moving&&(mode==='hands'||mode==='cower')){const u=g.userData;if(u.ph==null)u.ph=Math.random()*10;const t=T3.time+u.ph;const i=Math.floor(t*(mode==='cower'?7:1.6))%2;const dir=u.dir==='side'&&u.flip?'sideL':u.dir;const m=frameTex(u.tex,dir,mode,i);if(u.sp.material.map!==m){u.sp.material.map=m;u.sp.material.needsUpdate=true}return}return _ac(g,moving,speed,mode)}}
 
 /* ---------- réactions d'un passant ---------- */
-function aiReact(a,s,d){if(a.scr||a.runT>0||!a.g.parent)return;const tp=aiTemper(a);const A=a.ai;
+function aiReact(a,s,d){if(a.scr||a.runT>0||!a.g.parent||!a.g.visible)return;const tp=aiTemper(a);const A=a.ai;
   if(A){if(A.k==='dive')return;if(A.lvl>s.lvl||(A.lvl===s.lvl&&A.k!=='look')){if(A.k==='flee'||A.k==='watch'||A.k==='call'){A.sx=s.x;A.sz=s.z;if(A.k!=='flee')A.t=Math.min(A.t,2)}return}}
   if(a.busy)try{endBusy(a)}catch(e){a.busy=null}
   a.flee=false;let k,after=null;
@@ -7266,6 +7266,7 @@ function aiReact(a,s,d){if(a.scr||a.runT>0||!a.g.parent)return;const tp=aiTemper
   /* la panique se propage aux voisins */
   if(k==='flee'&&s.lvl>=2&&!a.cont){a.cont=1;AI.st.push({x:a.g.position.x,z:a.g.position.z,r:7,kind:'panique',lvl:1,pc:false})}}
 function aiCalm(a){const A=a.ai;a.ai=null;a.cont=0;const g=a.g;
+  if(a.goal){g.visible=true;if(A&&A.lvl>=2&&Math.random()<.45){a.goal=null;a.leaving=true;a.home=null;try{goHome(a,0)}catch(e){}}else{a.goal.path=null;a.goal.from=null;a.goal.out=true}return}
   const q=ringNearest(g.position.x,g.position.z);if(a.ring&&q)Object.assign(a.ring,q,{cross:null});else if(!a.ring){a.tx=g.position.x;a.tz=g.position.z}
   if(A&&A.lvl>=2&&Math.random()<.45){a.leaving=true;a.home=null;try{goHome(a,0)}catch(e){}if(Math.random()<.4)aiSay(a,'calm',2.2)}else if(A&&A.lvl>=2){a.jog=true;setTimeout(()=>{a.jog=false},6000)}}
 function aiPed(a,dt){const A=a.ai,g=a.g,pl=T3.player.position;A.t+=dt;
@@ -7280,7 +7281,7 @@ function aiPed(a,dt){const A=a.ai,g=a.g,pl=T3.player.position;A.t+=dt;
     case 'flee':{const ok=aiMove(g,dx,dz,4.7,dt,blockedWorld);const u=g.userData;faceTo(g,ok?u.mvx:dx,ok?u.mvz:dz);animChar(g,true,2);
       if((A.t>3&&d>30)||A.t>16){if(A.after==='call'&&A.pc){A.k='call';A.t=0;A.dur=rnd(6,8);A.after=null;aiSay(a,'call')}else aiCalm(a)}break}
     case 'cower':faceTo(g,-dx,-dz);animChar(g,false,1,'cower');if(A.t>A.dur){A.k='flee';A.t=0}break;
-    case 'hands':faceTo(g,-px,-pz);animChar(g,false,1,'hands');A.na=(A.na||0)+dt;if(A.na>1.2){A.k='flee';A.t=0;A.sx=pl.x;A.sz=pl.z;A.lvl=2;A.after=aiTemper(a)!=='peur'?'call':null}break;
+    case 'hands':faceTo(g,-px,-pz);animChar(g,false,1,'hands');A.na=(A.na||0)+dt;if(A.na>1.2||(A.t>7&&!A.held)){A.k='flee';A.t=0;A.sx=pl.x;A.sz=pl.z;A.lvl=2;A.after=aiTemper(a)!=='peur'?'call':null}break;
     case 'look':faceTo(g,-dx,-dz);animChar(g,false);if(A.t>A.dur)aiCalm(a);break;
     case 'watch':{if(d<9){aiMove(g,dx,dz,1.4,dt,blockedWorld);faceTo(g,-dx,-dz);animChar(g,true,.8)}else{faceTo(g,-dx,-dz);animChar(g,false,1,A.film?'phone':undefined)}
       if(A.t>A.dur){if(aiTemper(a)!=='curieux'&&A.pc){A.k='call';A.t=0;A.dur=rnd(6,8);aiSay(a,'call')}else aiCalm(a)}break}
@@ -7303,13 +7304,13 @@ function aiPerceive(dt){const pl=T3.player.position;AI.callCd-=dt;
   for(const t of T3.tcars||[])if(t.panic){t.panic-=dt;if(t.panic<=0){t.panic=0;if(t.vm0)t.vmax=t.vm0;t.vm0=null}}
   /* arme braquée sur un passant : mains en l'air, puis il lâche son portefeuille */
   const w=hasW(T3.weapon)?T3.weapon:'poings';const W=WEAP[w]||{};let tgt=null;
-  if(W.gun&&!T3.drive&&!S.fight&&!S.enc&&T3.view!=='top'){let bs=Infinity;for(const a of T3.amb){if(a.scr||a.runT>0)continue;const s=aimScore(a.g,10,.14);if(s<bs){bs=s;tgt=a}}}
+  if(W.gun&&!T3.drive&&!S.fight&&!S.enc&&T3.view!=='top'){let bs=Infinity;for(const a of T3.amb){if(a.scr||a.runT>0||!a.g.visible)continue;const s=aimScore(a.g,10,.14);if(s<bs){bs=s;tgt=a}}}
   if(tgt&&tgt===AI.aimA)AI.aimT+=dt;else{AI.aimA=tgt;AI.aimT=0}
-  if(tgt&&AI.aimT>.35){const a=tgt;if(!a.ai||(a.ai.k!=='hands'&&a.ai.k!=='dive'&&a.ai.k!=='cower')){if(a.busy)try{endBusy(a)}catch(e){a.busy=null}a.ai={k:'hands',t:0,lvl:2,sx:pl.x,sz:pl.z,pc:true,na:0};aiSay(a,'hands');aiStim(a.g.position.x,a.g.position.z,8,'menace',1,true)}
-    if(a.ai&&a.ai.k==='hands'){a.ai.na=0;a.ai.sx=pl.x;a.ai.sz=pl.z;const dd=Math.hypot(a.g.position.x-pl.x,a.g.position.z-pl.z);if(dd<5){a.ai.held=(a.ai.held||0)+dt;if(a.ai.held>2.2&&!a.robbed){a.robbed=true;const p=P();const v=5+Math.floor(Math.random()*36);p.eddies+=v;p.heat=Math.min(100,p.heat+5);aiSay(a,'rob');try{floatTxt(a.g.position,'+'+v+' $','#f2c94c');sfx('click')}catch(e){}log(`Le passant te jette son portefeuille : +${v} $.`,'warn');renderTop()}}}}
+  if(tgt&&AI.aimT>.6){const a=tgt;if(!a.ai||(a.ai.k!=='hands'&&a.ai.k!=='dive'&&a.ai.k!=='cower')){if(a.busy)try{endBusy(a)}catch(e){a.busy=null}a.ai={k:'hands',t:0,lvl:2,sx:pl.x,sz:pl.z,pc:true,na:0,d0:Math.hypot(a.g.position.x-pl.x,a.g.position.z-pl.z)};aiSay(a,'hands');aiStim(a.g.position.x,a.g.position.z,8,'menace',1,true)}
+    if(a.ai&&a.ai.k==='hands'){a.ai.na=0;a.ai.sx=pl.x;a.ai.sz=pl.z;const dd=Math.hypot(a.g.position.x-pl.x,a.g.position.z-pl.z);if(dd<4&&a.ai.d0-dd>1){a.ai.held=(a.ai.held||0)+dt;if(a.ai.held>2&&!a.robbed){a.robbed=true;const p=P();const v=5+Math.floor(Math.random()*36);p.eddies+=v;p.heat=Math.min(100,p.heat+5);aiSay(a,'rob');try{floatTxt(a.g.position,'+'+v+' $','#f2c94c');sfx('click')}catch(e){}log(`Le passant te jette son portefeuille : +${v} $.`,'warn');renderTop()}}}}
   /* voiture du joueur : les piétons plongent sur le côté */
   if(T3.drive&&T3.carMesh){const m=T3.carMesh.position;if(AI.pcp&&dt>0){AI.pcv.x=(m.x-AI.pcp.x)/dt;AI.pcv.z=(m.z-AI.pcp.z)/dt}AI.pcp={x:m.x,z:m.z};const v=Math.hypot(AI.pcv.x,AI.pcv.z);
-    if(v>6){const fx=AI.pcv.x/v,fz=AI.pcv.z/v;for(const a of T3.amb){if(a.scr||a.runT>0||(a.ai&&(a.ai.k==='dive'||a.ai.k==='cower')))continue;const rx=a.g.position.x-m.x,rz=a.g.position.z-m.z;const ah=rx*fx+rz*fz;if(ah<=0||ah>v*.75+2.5)continue;const lat=rx*fz-rz*fx;if(Math.abs(lat)>2.3)continue;
+    if(v>6){const fx=AI.pcv.x/v,fz=AI.pcv.z/v;for(const a of T3.amb){if(a.scr||a.runT>0||!a.g.visible||(a.ai&&(a.ai.k==='dive'||a.ai.k==='cower')))continue;const rx=a.g.position.x-m.x,rz=a.g.position.z-m.z;const ah=rx*fx+rz*fz;if(ah<=0||ah>v*.75+2.5)continue;const lat=rx*fz-rz*fx;if(Math.abs(lat)>2.3)continue;
       if(a.dodgeT>T3.time)continue;a.dodgeT=T3.time+3;if(Math.random()<.22)continue;
       if(a.busy)try{endBusy(a)}catch(e){a.busy=null}const sg=Math.abs(lat)>.2?Math.sign(lat):(Math.random()<.5?1:-1);a.ai={k:'dive',t:0,lvl:2,sx:m.x,sz:m.z,pc:true,vx:fz*sg,vz:-fx*sg};if(Math.random()<.6)aiSay(a,'dive')}}}
   else AI.pcp=null}
@@ -7317,11 +7318,14 @@ function aiPerceive(dt){const pl=T3.player.position;AI.callCd-=dt;
 /* les passants « occupés » par l'IA échappent à la routine de base */
 {const _atAI=ambTick;ambTick=function(dt){if(!T3.world3||!T3.world)return _atAI(dt);
   try{aiPerceive(dt)}catch(e){console.error(e)}
+  try{pdTick(dt)}catch(e){console.error(e)}
   const mine=T3.amb.filter(a=>a.ai&&!a.scr&&!(a.runT>0));
-  if(!mine.length)return _atAI(dt);
-  T3.amb=T3.amb.filter(a=>!mine.includes(a));const _tg=ambTarget;ambTarget=()=>Math.max(0,_tg()-mine.length);
-  try{_atAI(dt)}finally{ambTarget=_tg;T3.amb.push(...mine)}
-  for(const a of mine)if(T3.amb.includes(a)){try{aiPed(a,dt)}catch(e){console.error(e);a.ai=null}}}}
+  const walk=T3.amb.filter(a=>!a.ai&&a.goal&&!a.scr&&!(a.runT>0)&&!a.leaving&&!a.busy);
+  const out=mine.length+walk.length;if(!out)return _atAI(dt);
+  T3.amb=T3.amb.filter(a=>!mine.includes(a)&&!walk.includes(a));const _tg=ambTarget;ambTarget=()=>Math.max(0,_tg()-out);
+  try{_atAI(dt)}finally{ambTarget=_tg;T3.amb.push(...mine,...walk)}
+  for(const a of mine)if(T3.amb.includes(a)){try{aiPed(a,dt)}catch(e){console.error(e);a.ai=null}}
+  for(const a of walk)if(T3.amb.includes(a)){try{goalStep(a,dt)}catch(e){console.error(e);goalDrop(a)}}}}
 
 /* traverser : on attend un trou dans la circulation */
 {const _rs=ringStep;ringStep=function(c,dt){const r=c.ring;if(r&&r.cross&&!r.cross.ok&&!(c.waitX>0)){const g=c.g;
@@ -7399,6 +7403,132 @@ copsTick=function(dt){const p=P();const L=loc(p.loc);if(!T3.world3||L.type!=='ru
       if(el<1.5){if(!c.srch&&Math.random()<.35)aiSay(c,'copS');let s=null;for(let k=0;k<10&&!s;k++){const a=Math.random()*6.283,r=rnd(4,12),x=AI.lkp.x+Math.cos(a)*r,z=AI.lkp.z+Math.sin(a)*r;if(!blockedWorld(x,z,.5))s={x,z}}c.srch=s;animChar(g,false)}
       else{const ok=aiMove(g,ex,ez,c.srch?2.2:3.8,dt,blockedWorld);const u=g.userData;faceTo(g,ok?u.mvx:ex,ok?u.mvz:ez);animChar(g,ok,c.srch?.9:1.3)}}}
   if(AI.seenT>16){AI.seenT=0;AI.lkp=null;T3.copLost=0;for(const n of T3.cops)evRelease(n);T3.cops=[];p.heat=Math.max(0,p.heat-20);T3.copCd=40;showToast(`<b>Semés</b><br>La police a perdu ta trace.`,3000);renderTop()}};
+
+/* ===================== PASSANTS AVEC UN BUT =====================
+   Chaque îlot a ses entrées : portes d'immeubles, de bureaux, de boutiques (enseigne),
+   maisons, usines, et les vrais lieux du jeu (bars, nouilles, marché…). Un passant choisit
+   une destination selon l'heure (aller au travail, faire des courses, déjeuner, sortir,
+   rentrer chez soi), calcule son chemin sur les trottoirs et les passages piétons,
+   attend que la rue soit libre pour traverser, puis entre par la bonne porte, qui s'ouvre.
+   D'autres sortent des bâtiments. Une partie des passants continue de flâner. */
+const PD={poi:new Map(),houses:new Map(),live:new Map(),act:new Set(),root:null,t:0};
+const BOUT=[['PHARMACIE','#2ee66a',8,20],['LAVERIE','#4ea8ff',7,22],['TABAC','#ff6a3a',7,23],['SUPÉRETTE','#f2c94c',7,23],['COIFFEUR','#ff3e7f',9,19],['BOULANGERIE','#f2c94c',6,20,1],
+  ['ÉLECTRONIQUE','#2ee6d6',10,20],['FRIPERIE','#c070ff',10,19],['KEBAB','#ff9a2a',11,2,1],['CAFÉ','#e8c8a0',7,19,1],['BANQUE','#9ad0ff',9,17],['FLEURISTE','#ff9ad0',9,19]];
+const PNORM=[[0,-1],[1,0],[0,1],[-1,0]];
+const XN=[[[-1,0,1],[0,-1,3]],[[1,0,0],[0,-1,2]],[[1,0,3],[0,1,1]],[[-1,0,2],[0,1,0]]];
+const SIDEK=[[0,1],[1,2],[2,3],[3,0]];
+const inHours=(h,o,c)=>o<c?h>=o&&h<c:h>=o||h<c;
+
+/* maisons : on relève la façade de chaque maison quand le lotissement est construit */
+{const _hl=houseLot;houseLot=function(c,g){const hs=[];const _mb=mBox;mBox=function(par,w,h,d,mat,x,y,z){const m=_mb.apply(this,arguments);if(par===g&&Math.abs(y-(h/2+.27))<.02&&w>=3&&d>=3)hs.push({x,z:z+d/2+.03});return m};
+  try{return _hl.apply(this,arguments)}finally{mBox=_mb;PD.houses.set(c.a+','+c.b,hs);PD.poi.delete(c.a+','+c.b)}}}
+
+/* ---------- les entrées d'un îlot ---------- */
+function poiOf(c){const key=c.a+','+c.b;const P=PD.poi.get(key);if(P&&P.dm===T3.doorMap)return P.list;
+  const list=[];const t=cellType(c);const R=inner(c);const sub=c.zone==='suburb';const add=o=>{o.c=c;o.id=key+':'+list.length;list.push(o)};
+  const locs=T3.doorMap?Object.entries(T3.doorMap.byLoc).filter(([id,q])=>q.cell===c):[];
+  for(const[id,q]of locs){const l=S.locs[id];if(!l||(l.hidden&&!S.known[id])||l.type==='planque'||l.fac)continue;add({kind:'loc',lid:id,lt:l.type,side:2,x:q.x,z:q.fz})}
+  const nearLoc=(x,z)=>locs.some(([id,q])=>Math.hypot(q.x-x,q.fz-z)<3.8);
+  const cx=(R.x0+R.x1)/2,cz=(R.z0+R.z1)/2;
+  if(t==='bld'&&R.x1-R.x0>6&&R.z1-R.z0>6){
+    for(const side of[2,0,3,1]){if(sub&&side!==2)continue;const hz=side===0||side===2;const a0=hz?R.x0:R.z0,a1=hz?R.x1:R.z1;let k=0;
+      for(let u=a0+4.9;u<a1-3;u+=5.4,k++){if(h2(c.a*7+side,c.b*13+k,91)<.42)continue;const x=hz?u:side===1?R.x1:R.x0,z=hz?(side===2?R.z1:R.z0):u;if(nearLoc(x,z))continue;
+        const r2=h2(c.a+k*3,c.b+side*5,92);let kind='home',b=null;if(r2>=.42&&r2<.64)kind='work';else if(r2>=.64){kind='shop';b=BOUT[Math.floor(h2(c.a*3+k,c.b+side,93)*BOUT.length)]}
+        add({kind,side,x,z,b,door:true})}}}
+  else if(t==='houses'){for(const hh of PD.houses.get(key)||[])if(hh.z>R.z1-10)add({kind:'home',side:2,x:hh.x,z:R.z1,path:[{x:hh.x,z:R.z1+.4},{x:hh.x,z:hh.z+.45,front:1},{x:hh.x,z:hh.z-.5}]})}
+  else if(t==='factory')add({kind:'work',side:2,x:cx,z:R.z1,path:[{x:cx,z:R.z1+.4},{x:cx,z:R.z1-5.5,front:1},{x:cx,z:R.z1-6.6}]});
+  else if(t==='yard')add({kind:'work',side:2,x:cx,z:R.z1,path:[{x:cx,z:R.z1+.4},{x:cx+1.5,z:R.z1-3,front:1},{x:cx+1.5,z:R.z1-4.2}]});
+  else if(t==='villa')add({kind:'home',side:2,x:cx,z:R.z1,path:[{x:cx,z:R.z1+.4},{x:cx-1,z:cz+1.9,front:1},{x:cx-1,z:cz+.7}]});
+  PD.poi.set(key,{dm:T3.doorMap,list});return list}
+/* points pour entrer (de la façade vers l'intérieur) */
+function poiEnt(o){if(o.path)return o.path;const n=PNORM[o.side];return[{x:o.x+n[0]*.5,z:o.z+n[1]*.5,front:1},{x:o.x-n[0]*.7,z:o.z-n[1]*.7}]}
+function poiOpen(o,h){if(o.kind==='shop')return inHours(h,o.b[2],o.b[3]);if(o.kind==='loc'){const l=S.locs[o.lid];return!!l&&isOpen(l)}return true}
+
+/* ---------- portes visibles (construites près du joueur seulement) ---------- */
+function pdBuild(o){const g=new THREE.Group();g.rotation.y=[Math.PI,Math.PI/2,0,-Math.PI/2][o.side];const n=PNORM[o.side];g.position.set(o.x+n[0]*.04,0,o.z+n[1]*.04);
+  mBox(g,1.6,2.55,.1,sharedMat('pdrec',()=>bm(0x07070c)),0,1.55,0,false);mBox(g,1.85,.16,.2,roofMat(0x2a2a30),0,2.86,.04,false);
+  const pv=new THREE.Group();pv.position.set(-.66,0,.08);g.add(pv);
+  const leaf=o.kind==='home'?roofMat(0x5a3a22):o.kind==='work'?roofMat(0x8aa8b8):roofMat(0x2a2a34);mBox(pv,1.3,2.3,.08,leaf,.66,1.42,0,true);
+  if(o.kind!=='home')mBox(pv,.86,1.1,.1,sharedMat('pdgl'+o.kind,()=>bm(o.kind==='work'?0xcfeaff:0xfff0c8)),.66,1.75,0,false);else mBox(pv,.1,.1,.14,roofMat(0xd6b13a),1.14,1.35,0,false);
+  if(o.kind==='shop'){const s=new THREE.Mesh(sgeo('pdsign',()=>new THREE.PlaneGeometry(2.7,.64)),signMatC(o.b[0],o.b[1],false));s.position.set(0,3.3,.1);g.add(s)}
+  else if(o.kind==='work'){const s=new THREE.Mesh(sgeo('pdsign',()=>new THREE.PlaneGeometry(2.7,.64)),signMatC('BUREAUX','#d8e0ff',false));s.position.set(0,3.3,.1);g.add(s)}
+  else mBox(g,.32,.2,.22,sharedMat('pdlamp',()=>bm(0xffe2a8)),0,3.1,.12,false);
+  return{o,g,pv,open:0,hold:0}}
+function pdFree(D){if(D.g.parent)D.g.parent.remove(D.g);D.g.traverse(m=>{if(m.geometry&&!m.geometry.userData.shared&&m.geometry.type==='BoxGeometry')m.geometry.dispose()});PD.act.delete(D)}
+function pdUse(o,dur){const D=PD.live.get(o.id);if(D){D.hold=Math.max(D.hold,T3.time+dur);PD.act.add(D)}}
+function pdTick(dt){if(PD.root!==T3.wroot){PD.live.clear();PD.act.clear();PD.root=T3.wroot}if(!T3.world3||!PD.root)return;const pl=T3.player.position;
+  PD.t-=dt;if(PD.t<=0){PD.t=.5;const c0=cellXZ(pl.x,pl.z);
+    if(c0)for(let da=-2;da<=2;da++)for(let db=-2;db<=2;db++){const c=cellAt(c0.a+da,c0.b+db);if(!c)continue;for(const o of poiOf(c)){if(!o.door||PD.live.has(o.id))continue;if(Math.hypot(o.x-pl.x,o.z-pl.z)<80){const D=pdBuild(o);PD.root.add(D.g);PD.live.set(o.id,D)}}}
+    for(const[id,D]of PD.live)if(Math.hypot(D.o.x-pl.x,D.o.z-pl.z)>100){pdFree(D);PD.live.delete(id)}}
+  for(const D of PD.act){const want=T3.time<D.hold?1:0;D.open+=(want-D.open)*Math.min(1,dt*(want?7:4));D.pv.rotation.y=-D.open*1.35;if(!want&&D.open<.01){D.open=0;D.pv.rotation.y=0;PD.act.delete(D)}}}
+
+/* ---------- itinéraire sur les trottoirs ---------- */
+function rCorner(c,k,off){const R=ringDims(c);const w=k===0||k===3;return{x:(w?R.x0:R.x0+R.lx)+(w?1:-1)*off,z:(k<2?R.z0:R.z0+R.lz)+(k<2?1:-1)*off}}
+function rSide(c,side,x,z,off){const R=ringDims(c);if(side===0)return{x:clamp(x,R.x0,R.x0+R.lx),z:R.z0+off};if(side===2)return{x:clamp(x,R.x0,R.x0+R.lx),z:R.z0+R.lz-off};if(side===1)return{x:R.x0+R.lx-off,z:clamp(z,R.z0,R.z0+R.lz)};return{x:R.x0+off,z:clamp(z,R.z0,R.z0+R.lz)}}
+function rNear(c,x,z){const R=ringDims(c);const ds=[Math.abs(z-R.z0),Math.abs(x-R.x0-R.lx),Math.abs(z-R.z0-R.lz),Math.abs(x-R.x0)];let b=0;for(let i=1;i<4;i++)if(ds[i]<ds[b])b=i;return b}
+function goalRoute(s,o,off){const c0=s.c,dc=o.c;if(Math.abs(dc.a-c0.a)>4||Math.abs(dc.b-c0.b)>4)return null;
+  const sp=rSide(c0,s.side,s.x,s.z,off),dp=rSide(dc,o.side,o.x,o.z,off);
+  if(c0===dc&&s.side===o.side)return[sp,dp];
+  const K=(c,k)=>c.a+','+c.b+','+k;const dist=new Map(),prev=new Map(),crs=new Map(),open=[];
+  const push=(k,d,pv,cr)=>{if(d<(dist.get(k)??1e9)){dist.set(k,d);prev.set(k,pv);crs.set(k,cr);open.push([d,k])}};
+  for(const k of SIDEK[s.side]){const p=rCorner(c0,k,off);push(K(c0,k),Math.hypot(p.x-sp.x,p.z-sp.z),null,false)}
+  const gk=SIDEK[o.side];let best=1e9,bk=null,it=0;
+  while(open.length&&it++<900){let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;const[d,k]=open.splice(bi,1)[0];if(d>(dist.get(k)??1e9))continue;if(d>=best)break;
+    const q=k.split(',').map(Number);const c=cellAt(q[0],q[1]);const ck=q[2];const p=rCorner(c,ck,off);
+    if(c===dc&&gk.includes(ck)){const tt=d+Math.hypot(p.x-dp.x,p.z-dp.z);if(tt<best){best=tt;bk=k}}
+    for(const nk of[(ck+1)%4,(ck+3)%4]){const r=rCorner(c,nk,off);push(K(c,nk),d+Math.hypot(r.x-p.x,r.z-p.z),k,false)}
+    for(const[da,db,k2]of XN[ck]){const c2=cellAt(q[0]+da,q[1]+db);if(!c2||Math.abs(c2.a-c0.a)>4||Math.abs(c2.b-c0.b)>4)continue;const r=rCorner(c2,k2,off);const L=Math.hypot(r.x-p.x,r.z-p.z);if(L>32||isWater((p.x+r.x)/2,(p.z+r.z)/2))continue;push(K(c2,k2),d+L+6,k,true)}}
+  if(!bk||best>150)return null;
+  const out=[dp];let k=bk;while(k){const q=k.split(',').map(Number);const p=rCorner(cellAt(q[0],q[1]),q[2],off);out.push(Object.assign(p,{cross:crs.get(k)}));k=prev.get(k)}out.push(sp);out.reverse();
+  /* le drapeau « traversée » porte sur le point d'arrivée de la traversée */
+  return out}
+
+/* ---------- choix d'une destination ---------- */
+function goalCands(c0,pos,filt){const pl=T3.player.position;const out=[];for(let da=-2;da<=2;da++)for(let db=-2;db<=2;db++){const c=cellAt(c0.a+da,c0.b+db);if(!c)continue;
+  for(const o of poiOf(c)){const d=Math.hypot(o.x-pos.x,o.z-pos.z);if(d<10||d>95||Math.hypot(o.x-pl.x,o.z-pl.z)>80)continue;if(filt(o))out.push(o)}}return out}
+const GEAT=o=>(o.kind==='shop'&&o.b[4])||(o.kind==='loc'&&o.lt==='nouilles');
+const GTYPES={home:o=>o.kind==='home',work:o=>o.kind==='work',shop:o=>(o.kind==='shop'&&!o.b[4])||(o.kind==='loc'&&o.lt==='marche'),eat:GEAT,out:o=>o.kind==='loc'&&(o.lt==='bar'||o.lt==='club'),loc:o=>o.kind==='loc'&&!['bar','club','nouilles','marche'].includes(o.lt)};
+function goalWeights(){const h=hour(),w=wd(),we=w>=5,fri=w===4;
+  return{home:.2+(h>=17&&h<22?.3:0)+(h>=22||h<6?.5:0),work:(!we&&h>=7&&h<10?.6:0)+(!we&&h>=13&&h<15?.15:0)+.04,shop:h>=9&&h<20?(we?.45:.3):.02,eat:(h>=11&&h<14?.45:0)+(h>=19&&h<22?.22:0)+.03,out:h>=20||h<3?(we||fri?.6:.3):0,loc:.07,stroll:.24}}
+function goalChoose(W,cands){let tot=0;const ks=[];for(const k in W){if(k!=='stroll'&&!cands[k].length)continue;tot+=W[k];ks.push(k)}let r=Math.random()*tot;for(const k of ks){r-=W[k];if(r<=0)return k}return'stroll'}
+/* origine : d'où sort un passant selon l'heure */
+function exitWeights(){const h=hour();return{home:h>=6&&h<11?.6:h>=11&&h<17?.25:.12,work:h>=12&&h<14?.3:h>=17&&h<20?.6:.05,shop:h>=9&&h<20?.35:.02,eat:h>=12&&h<15||h>=20&&h<23?.3:.03,out:h>=22||h<4?.6:.02,loc:.06}}
+function goalAssign(a,init){if(a.dog||!T3.world3)return;const g=a.g;const c0=cellXZ(g.position.x,g.position.z);if(!c0)return;const h=hour();
+  const off=rnd(-.85,.85);const G={off,sp:rnd(1.05,1.45),t:0,i:0,path:null,from:null,o:null,kind:null};
+  /* sortir d'un bâtiment proche */
+  if(Math.random()<(init?.12:.5)){const pl=T3.player.position;const pc=cellXZ(pl.x,pl.z)||c0;const EW=exitWeights();const ex={};for(const k in GTYPES)ex[k]=goalCands(pc,pl,o=>GTYPES[k](o)&&poiOpen(o,h)&&Math.hypot(o.x-pl.x,o.z-pl.z)<48);
+    const k=goalChoose(Object.assign({stroll:0},EW),ex);if(k!=='stroll'&&ex[k].length){const o=pick(ex[k]);const e=poiEnt(o);const ins=e[e.length-1];G.from=o;g.position.set(ins.x,0,ins.z);g.visible=false}}
+  const pos=g.position;const cc=cellXZ(pos.x,pos.z)||c0;const W=goalWeights();if(G.from)W[G.from.kind==='loc'?'loc':G.from.kind]*=.15;
+  const cands={};for(const k in GTYPES)cands[k]=goalCands(cc,pos,o=>GTYPES[k](o)&&poiOpen(o,h)&&o!==G.from);
+  const k=goalChoose(W,cands);
+  if(k==='stroll'){if(G.from){G.kind='stroll';a.goal=G}return}
+  G.o=pick(cands[k]);G.kind=k;if(k==='work'&&h>=6&&h<10)G.sp+=.3;if(h>=22||h<5)G.sp*=.9;a.goal=G}
+function goalPlan(a){const G=a.goal,g=a.g;const L=[];let s;
+  if(G.from&&!G.out){const e=poiEnt(G.from).slice().reverse();L.push({x:e[0].x,z:e[0].z,wait:.4,use:G.from});for(let i=1;i<e.length;i++)L.push({x:e[i].x,z:e[i].z,show:1,use:G.from,slow:1});const f=G.from;s={c:f.c,side:f.side,x:f.x,z:f.z};
+    const sp=rSide(f.c,f.side,f.x,f.z,G.off);L.push({x:sp.x,z:sp.z,show:1});G.out=true}
+  else{const c=cellXZ(g.position.x,g.position.z);if(!c)return false;s={c,side:rNear(c,g.position.x,g.position.z),x:g.position.x,z:g.position.z};g.visible=true}
+  if(G.kind==='stroll'||!G.o){G.path=L;G.i=0;G.end='stroll';return L.length>0}
+  const r=goalRoute(s,G.o,G.off);if(!r){if(L.length){G.path=L;G.i=0;G.end='stroll';return true}return false}
+  for(const p of r)L.push(p);const e=poiEnt(G.o);e.forEach((p,i)=>L.push({x:p.x,z:p.z,use:G.o,slow:i>0?1:0,hide:i===e.length-1}));
+  G.path=L;G.i=0;G.end='enter';return true}
+function goalDrop(a){a.goal=null;a.g.visible=true;try{initRing(a,{})}catch(e){a.ring=null;a.tx=a.g.position.x;a.tz=a.g.position.z}}
+function goalStep(a,dt){const G=a.goal,g=a.g,pl=T3.player.position;G.t+=dt;
+  if(Math.hypot(g.position.x-pl.x,g.position.z-pl.z)>64){ambRemove(a);return}
+  if(T3.drive&&Math.abs(T3.cspd)>4.5&&T3.carMesh&&g.visible&&Math.hypot(g.position.x-T3.carMesh.position.x,g.position.z-T3.carMesh.position.z)<1.5){a.goal=null;ambConvert(a);runOver(a,Math.abs(T3.cspd));return}
+  if(!G.path&&!goalPlan(a)){goalDrop(a);return}
+  const w=G.path[G.i];if(!w){if(G.end==='enter'){ambRemove(a);return}goalDrop(a);return}
+  if(w.use)pdUse(w.use,1.3);
+  if(w.wait){G.wt=(G.wt||0)+dt;animChar(g,false);if(G.wt<w.wait)return;G.wt=0;G.i++;return}
+  if(w.show&&!g.visible)g.visible=true;
+  if(w.cross&&!w.ok){if(aiRoadBusy(g.position.x,g.position.z,w.x,w.z)){G.xw=(G.xw||0)+dt;faceTo(g,w.x-g.position.x,w.z-g.position.z);animChar(g,false);if(G.xw<14)return}w.ok=true;G.xw=0}
+  const dx=w.x-g.position.x,dz=w.z-g.position.z,d=Math.hypot(dx,dz);const sp=G.sp*(w.cross?1.3:1)*(w.slow?.65:1);
+  if(d<=sp*dt+.04){g.position.x=w.x;g.position.z=w.z;G.i++;if(w.hide){g.visible=false;G.path.length=G.i;G.wt=0;G.path.push({x:w.x,z:w.z,wait:.35})}return}
+  g.position.x+=dx/d*sp*dt;g.position.z+=dz/d*sp*dt;faceTo(g,dx,dz);animChar(g,true,Math.max(.8,sp*.72))}
+
+/* chaque nouveau passant reçoit un but (ou flâne) */
+{const _as=ambSpawn;ambSpawn=function(allowVis){const n0=T3.amb.length;const r=_as(allowVis);try{if(T3.amb.length>n0){const a=T3.amb[T3.amb.length-1];if(!a.goal)goalAssign(a,!!allowVis&&T3.ambInit)}}catch(e){console.error(e)}return r}}
+/* les passants qui vont quelque part ne s'arrêtent pas pour bavarder */
+{const _al=ambLife;ambLife=function(dt){if(!T3.amb)return _al(dt);const go=T3.amb.filter(a=>a.goal);if(!go.length)return _al(dt);T3.amb=T3.amb.filter(a=>!a.goal);try{return _al(dt)}finally{T3.amb.push(...go)}}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
