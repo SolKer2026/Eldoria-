@@ -8698,6 +8698,138 @@ function cookChoices(out,L){const p=P();if(!((L.type==='maison'||L.type==='appar
     const m=c.label.match(/^Boire : (.*)$/);if(m){const k=Object.keys(DRINK).find(k=>DRINK[k].n.toLowerCase()===m[1]);if(k&&(ALCO.has(k)||CAFF.has(k))){const fn=c.fn;c.fn=function(){fn();if(ALCO.has(k))drinkAlc();if(CAFF.has(k))setBuff('cafe',120)}}}}
   menuChoices(out,L);cookChoices(out,L)}catch(e){console.error(e)}return out}}
 
+/* ===================== GUERRE DES GANGS =====================
+   - Moins de membres de gang dans les rues : l'effectif actif suit le territoire réel, le reste « se met au vert ».
+   - Les gangs se disputent toute la ville : offensives sur les quartiers rivaux, et les conquêtes tiennent
+     (le territoire de référence suit le terrain gagné au lieu de revenir toujours à l'identique).
+   - La police fait des descentes dans les planques (arrestations, morts, territoire perdu).
+   - Un gang affaibli peut être rayé de la carte ; des semaines plus tard, un gang disparu peut refaire surface.
+   - En 3D : fusillades de rue entre gangs rivaux (balles traçantes, morts, passants qui fuient, police qui
+     intervient) et descentes de police (voiture gyrophares, SWAT, gangsters qui se rendent ou ripostent). */
+function gwS(){S.gw=S.gw||{dead:{},base:{},pend:{},raid:{}};return S.gw}
+function gangAlive(f){return f!=='pg'&&GANGS.includes(f)&&!!FAC[f]&&!gwS().dead[f]}
+function gwRegion(d){return d.startsWith('cb_')?'cb':d.startsWith('v_')?'v':'sa'}
+function gTotal(f){let t=0;for(const d in S.dist)t+=S.dist[d].ctrl[f]||0;return t}
+function gMembers(f){const day=dayN();return S.npcs.filter(n=>n.alive&&n.fac===f&&!(n.jail>=day))}
+function gwApplyBase(){if(!S||!S.dist)return;const G=gwS();for(const d in DISTS){const B=DISTS[d]&&DISTS[d].ctrl;if(!B)continue;for(const f in G.dead)delete B[f];const b=G.base[d];if(b)for(const f in b)if(GANGS.includes(f))B[f]=b[f]}}
+{const _elG=ensureLifeLocs;ensureLifeLocs=function(){const r=_elG.apply(this,arguments);try{gwApplyBase()}catch(e){}return r}}
+function hqOf(f,d){return Object.values(S.locs).find(l=>l.type==='planque'&&l.fac===f&&(!d||l.d===d))}
+function gwRaid(d,f){const D=S.dist[d];const hq=hqOf(f,d);const mem=gMembers(f).filter(n=>n.d===d&&n.rank<2&&!n.met);const arr=[];const nA=Math.min(mem.length,ri(1,3));
+  for(let i=0;i<nA;i++){const n=mem.splice(Math.floor(R()*mem.length),1)[0];n.jail=dayN()+ri(6,25);arr.push(n)}
+  const dead=mem.length&&R()<.3?pick(mem):null;D.ctrl[f]=Math.max(0,(D.ctrl[f]||0)-(.05+R()*.06));
+  const e=ev(`Descente de police chez les ${FN(f)}${hq?` (${hq.name})`:''} à ${D.name} : ${arr.length} arrestation${arr.length>1?'s':''}${dead?`, un mort`:''}.`,{d,kind:'police',gos:`Les flics ont défoncé la porte des ${FN(f)} à l'aube. Il y avait des gyrophares partout.`});
+  if(dead)killNpc(dead,{cause:e,how:`abattu pendant une descente de police`});addCrime(d,-3,e);gwS().raid[d]={f,day:dayN()};
+  if(loc(P().loc).d===d)sms(`Canal 6`,`Descente de police chez les ${FN(f)} à ${D.name}. ${arr.length} interpellation${arr.length>1?'s':''}.`)}
+function gwErase(f){const G=gwS();G.dead[f]=dayN();for(const d in S.dist)delete S.dist[d].ctrl[f];for(const d in DISTS)if(DISTS[d].ctrl)delete DISTS[d].ctrl[f];
+  for(const n of S.npcs)if(n.alive&&n.fac===f&&!(n.jail>=dayN())){n.fac=null;n.role='civil';n.rank=0;n.arme='poings';n.lowKey=false;if(!n.met){n.sched=[];n.dormant=true}}
+  for(const l of Object.values(S.locs))if(l.type==='planque'&&l.fac===f)l.closed=true;T3.turfDirty=true;
+  const e=ev(`Les ${FN(f)} sont rayés de la carte : chefs arrêtés ou abattus, les derniers membres raccrochent.`,{kind:'turf',gos:`Les ${FN(f)}, c'est fini. Plus personne ne porte leurs couleurs.`});
+  sms(`Canal 6`,`Fin d'une époque : les ${FN(f)} n'existent plus. Leurs territoires sont à prendre.`);showToast(`<b>${FN(f)}</b><br>Le gang est rayé de la carte.`,4500)}
+function gwRevive(f){const G=gwS();delete G.dead[f];G.born=G.born||{};G.born[f]=dayN();const ds=Object.keys(S.dist).filter(d=>gwRegion(d)==='sa'&&RUE[d]).sort((a,b)=>S.dist[b].crime-S.dist[a].crime);const d=ds[0];if(!d)return;
+  S.dist[d].ctrl[f]=.15;if(DISTS[d].ctrl)DISTS[d].ctrl[f]=.15;for(const l of Object.values(S.locs))if(l.type==='planque'&&l.fac===f&&l.d===d)l.closed=false;
+  for(let i=0;i<3;i++)mkNpc({role:'ganger',fac:f,rank:i===0?1:0,d,sched:[[18,4,RUE[d]],[12,18,HANG[f+'|'+d]||RUE[d]]]});T3.turfDirty=true;
+  ev(`Les ${FN(f)} refont surface à ${S.dist[d].name}. Une nouvelle génération reprend les couleurs.`,{d,kind:'gang',gos:`Les ${FN(f)} sont de retour, t'as vu les tags ?`});sms(`Canal 6`,`Les ${FN(f)} refont surface à ${S.dist[d].name}.`)}
+/* effectif actif = ce que le territoire justifie, le reste se met au vert */
+function gwTrim(){const day=dayN();for(const d in S.dist){const D=S.dist[d];for(const f of GANGS){if(!gangAlive(f))continue;
+  const mem=S.npcs.filter(n=>n.alive&&n.fac===f&&n.d===d&&!(n.jail>=day)&&!n.met&&(n.rank||0)<1&&!n.tmp);const act=mem.filter(n=>!n.lowKey),low=mem.filter(n=>n.lowKey);const tgt=Math.max(1,Math.round((D.ctrl[f]||0)*3));
+  while(act.length>tgt){const n=act.pop();n.lowKey=true;n.sched0=n.sched;n.sched=[]}
+  while(act.length<tgt&&low.length){const n=low.pop();n.lowKey=false;n.sched=n.sched0&&n.sched0.length?n.sched0:[[18,4,RUE[d]],[12,18,HANG[f+'|'+d]||RUE[d]]];act.push(n)}}}}
+function gwOffensive(d,f,rv){const D=S.dist[d];const ag=g=>(S.fagg&&S.fagg[g])||FAC[g].agg||.5;const mf=gMembers(f).length,mr=gMembers(rv).length;
+  const nd=g=>Object.keys(S.dist).filter(x=>(S.dist[x].ctrl[g]||0)>=.05).length;const G=gwS();const prot=g=>G.born&&G.born[g]&&dayN()-G.born[g]<30?1.6:1;
+  const pa=((D.ctrl[f]||0)+.24)*ag(f)*(.5+R())*(1+Math.min(mf,20)*.015)/(1+nd(f)*.07),pb=((D.ctrl[rv]||0)+.08)*ag(rv)*(.7+R())*(1+Math.min(mr,20)*.015)/(1+nd(rv)*.04)*prot(rv);const[w,l]=pa>=pb?[f,rv]:[rv,f];
+  const loss=Math.min(D.ctrl[l]||0,.05+R()*.08);D.ctrl[l]=Math.max(0,(D.ctrl[l]||0)-loss);D.ctrl[w]=(D.ctrl[w]||0)+loss*.85;
+  const e=ev(`Offensive des ${FN(f)} sur ${D.name}, fief des ${FN(rv)} : ${w===f?`les assaillants arrachent plusieurs rues`:`l'attaque est repoussée`}.`,{d,causes:[S.relCause[rk(f,rv)]],kind:'clash',gos:w===f?`Les ${FN(f)} ont pris des rues aux ${FN(rv)} à ${D.name}.`:`Les ${FN(rv)} ont renvoyé les ${FN(f)} chez eux.`});
+  addCrime(d,6,e);if(R()<.6){const v=S.npcs.filter(n=>n.alive&&n.fac===l&&n.d===d&&n.rank<2&&!(n.jail>=dayN())&&!n.met);if(v.length)killNpc(pick(v),{cause:e,killerFac:w,how:`abattu pendant une guerre de territoire`})}
+  if(R()<.25){const v=S.npcs.filter(n=>n.alive&&n.fac===w&&n.d===d&&n.rank<2&&!(n.jail>=dayN())&&!n.met);if(v.length)killNpc(pick(v),{cause:e,killerFac:l,how:`abattu pendant une guerre de territoire`})}}
+function gwDaily(){const G=gwS();const day=dayN();
+  /* les conquêtes tiennent */
+  for(const d in S.dist){const D=S.dist[d],B=DISTS[d]&&DISTS[d].ctrl;if(!B)continue;for(const f of GANGS){if(!gangAlive(f))continue;const c=D.ctrl[f]||0,b=B[f]||0;const nb=b+(c-b)*.08;if(nb<.02)delete B[f];else B[f]=Math.round(nb*1000)/1000}
+    G.base[d]={};for(const f in B)if(GANGS.includes(f))G.base[d][f]=B[f]}
+  /* chez eux, les gangs recrutent et grignotent du terrain */
+  for(const d in S.dist){const D=S.dist[d];for(const f of GANGS){if(!gangAlive(f))continue;const c=D.ctrl[f]||0;if(c<.05||c>=.6)continue;const tot=GANGS.reduce((a,g)=>a+(D.ctrl[g]||0),0);if(tot>.85)continue;D.ctrl[f]=c+.0012+.0018*((S.fagg&&S.fagg[f])||FAC[f].agg||.5)}}
+  /* offensives sur les quartiers rivaux */
+  for(const f of GANGS){if(!gangAlive(f))continue;const agg=(S.fagg&&S.fagg[f])||FAC[f].agg||.5;if(R()>.08+agg*.14)continue;
+    const mine=Object.keys(S.dist).filter(d=>(S.dist[d].ctrl[f]||0)>=.05);if(!mine.length)continue;const regs=new Set(mine.map(gwRegion));
+    const cands=Object.keys(S.dist).filter(d=>regs.has(gwRegion(d))&&GANGS.some(g=>g!==f&&gangAlive(g)&&(S.dist[d].ctrl[g]||0)>=.05));if(!cands.length)continue;
+    const d=pick(cands);const D=S.dist[d];const rv=GANGS.filter(g=>g!==f&&gangAlive(g)&&(D.ctrl[g]||0)>=.05).sort((a,b)=>D.ctrl[b]-D.ctrl[a])[0];if(!rv)continue;
+    if((D.ctrl[f]||0)<.05){D.ctrl[f]=.05;ev(`Les ${FN(f)} débarquent à ${D.name} et provoquent les ${FN(rv)} sur leur propre terrain.`,{d,kind:'provoc',gos:`Des ${FN(f)} à ${D.name} ? Ça va saigner.`})}
+    relChange(f,rv,-6,null);gwOffensive(d,f,rv);G.pend[d]={a:f,b:rv,day}}
+  /* descentes de police */
+  for(const d in S.dist){const D=S.dist[d];const gs=GANGS.filter(g=>gangAlive(g)&&(D.ctrl[g]||0)>=.06);if(!gs.length)continue;if(R()>.012+(D.police||0)/2200+(S.regime==='secu'?.03:0))continue;gwRaid(d,pick(gs))}
+  /* rayés de la carte */
+  for(const f of GANGS){if(!gangAlive(f))continue;const any=Object.keys(S.dist).some(d=>(S.dist[d].ctrl[f]||0)>=.05);if(gTotal(f)<.06||(!any&&gTotal(f)<.12)||gMembers(f).length<=1)gwErase(f)}
+  /* résurgence */
+  const alive=GANGS.filter(gangAlive),dead=Object.keys(G.dead).filter(f=>day-G.dead[f]>=14&&FAC[f]);if(dead.length&&(alive.length<3&&R()<.08||alive.length<4&&R()<.015))gwRevive(pick(dead));
+  for(const k of['pend','raid'])for(const d in G[k])if(day-G[k][d].day>2)delete G[k][d];
+  gwTrim()}
+{const _dG=daily;daily=function(){_dG();try{gwDaily()}catch(e){console.error(e)}}}
+/* moins de patrouilles de gangs */
+{const _pt=patrolTick;patrolTick=function(dt){const b=T3.patT;const r=_pt(dt);if(T3.patT>b+1)T3.patT*=1.8;return r}}
+
+/* ---------- en 3D : fusillades et descentes ---------- */
+const GWT={t:30,snd:0,init:false};
+function gwVis(x,z){try{const v=new THREE.Vector3(x,1.2,z).project(CAM3);return v.z<1&&Math.abs(v.x)<.75&&v.y>-.9&&v.y<.8}catch(e){return false}}
+function gwSpot(min,max){const p=T3.player.position;let fb=null,fb2=null;for(let k=0;k<160;k++){const s=worldSpot();const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<min||d>max||blockedWorld(s.x,s.z,.8))continue;
+  const los=aiLos(p.x,p.z,s.x,s.z);if(gwVis(s.x,s.z)&&los)return s;if(los&&!fb)fb=s;if(!fb2)fb2=s}return fb||fb2}
+function gwUnit(n,kind){n.unit=kind;n.arme='fusil';const c=chOf(n);if(c){TEXC.delete(n);c.g.userData.tex=texFor(n);animChar(c.g,false)}}
+function gwShot(E,n,m,col){const c=chOf(n),cm=chOf(m);if(!c||!cm)return;const a=c.g.position,b=cm.g.position;tracer(a,b,col);
+  const pl=T3.player.position;const dP=Math.hypot(a.x-pl.x,a.z-pl.z);if(GWT.snd<=0&&dP<80){GWT.snd=.09;try{sfx('shot')}catch(e){}}aiStim(a.x,a.z,40,'tir',3,true);
+  /* balle perdue */
+  if(!T3.drive&&Math.hypot(b.x-pl.x,b.z-pl.z)<2.4&&Math.random()<.08){const p=P();const dm=d6(1)+2;p.hp-=dm;floatTxt(pl,'-'+dm,'#ff3e7f');flash(T3.player,0xff4040);try{sfx('hurt')}catch(e){}renderTop();if(p.hp<=0){playerDown(null);after();return}}
+  if(Math.random()<.3+(n.combat||4)*.025){const dm=d6(2)+1;m.hp-=dm;flash(cm.g,0xff6060);floatTxt(b,'-'+dm,'#ffffff');
+    if(m.hp<=0){if(Math.random()<.55){if(m.tmp)promote(m);const k=killNpc(m,{killerFac:n.fac,how:E.type==='descente'?`abattu pendant une descente de police`:`abattu pendant une fusillade de rue`,loc:RUE[E.d]});E.kills=(E.kills||0)+1;E.kev=k;splat(b.x,b.z)}else m.ko={loc:RUE[E.d],until:S.min+90};syncChars()}}}
+function gwFighter(E,n,foes,dt,col,keep){const c=chOf(n);if(!c||downOf(n)||(S.fight&&S.fight.en.includes(n.id))||n.surr)return;const live=foes.filter(m=>!downOf(m)&&chOf(m));if(!live.length){animChar(c.g,false);return}
+  let t=live[0],bd=1e9;for(const m of live){const cm=chOf(m);const d=Math.hypot(cm.g.position.x-c.g.position.x,cm.g.position.z-c.g.position.z);if(d<bd){bd=d;t=m}}const ct=chOf(t);
+  const dx=ct.g.position.x-c.g.position.x,dz=ct.g.position.z-c.g.position.z;faceTo(c.g,dx,dz);n._sd=(n._sd||0)-dt;if(n._sd<=0){n._sd=rnd(.8,2);n._sx=(Math.random()-.5)*2}
+  let mx=0,mz=0;if(bd>keep+4){mx=dx/bd;mz=dz/bd}else if(bd<keep-3){mx=-dx/bd;mz=-dz/bd}mx+=-dz/bd*n._sx*.6;mz+=dx/bd*n._sx*.6;const sp=2.4*dt;const nx=c.g.position.x+mx*sp,nz=c.g.position.z+mz*sp;
+  if((mx||mz)&&!blockedWorld(nx,nz,.4)){c.g.position.x=nx;c.g.position.z=nz;animChar(c.g,true,1.2)}else animChar(c.g,false);
+  n._cd=(n._cd==null?rnd(.3,1.2):n._cd)-dt;if(n._cd<=0&&bd<34){n._cd=rnd(.55,1.3);gwShot(E,n,t,col)}}
+function gwStartFus(d,a,b){const sp=gwSpot(26,48);if(!sp)return false;const th=Math.random()*6.283,ux=Math.cos(th),uz=Math.sin(th);const E={type:'fusillade',t:0,x:sp.x,z:sp.z,d,npcs:[],meshes:[],A:[],B:[],a,b,cops:[],dur:80};
+  const nA=ri(2,4),nB=ri(2,4);for(let i=0;i<nA;i++)E.A.push(evNpc({role:'ganger',fac:a},sp.x-ux*8+rnd(-1.5,1.5),sp.z-uz*8+rnd(-1.5,1.5)));for(let i=0;i<nB;i++)E.B.push(evNpc({role:'ganger',fac:b},sp.x+ux*8+rnd(-1.5,1.5),sp.z+uz*8+rnd(-1.5,1.5)));
+  for(const n of[...E.A,...E.B])n.arme='flingue';E.npcs=[...E.A,...E.B];T3.evs.push(E);T3.mark={x:sp.x,z:sp.z};
+  showToast(`<b>Fusillade !</b><br>Les ${FN(a)} et les ${FN(b)} s'affrontent tout près. Mets-toi à couvert.`,4500);try{sfx('alarm')}catch(e){}vib([60,40,60]);return true}
+function gwPoliceCar(x,z,ry){const m=carW(T3.wroot,x,z,0x10141c,ry);const dm=new THREE.Mesh(sgeo('pcd',()=>new THREE.BoxGeometry(1.92,.36,2.2)),sharedMat('pcw',()=>tm(0xf2f2f2)));dm.position.set(0,.62,.2);m.add(dm);
+  const r=new THREE.Mesh(sgeo('pcl',()=>new THREE.BoxGeometry(.5,.16,.3)),sharedMat('pcr',()=>bm(0xff2030)));r.position.set(-.3,1.7,-.2);m.add(r);const bl=new THREE.Mesh(sgeo('pcl',()=>new THREE.BoxGeometry(.5,.16,.3)),sharedMat('pcb',()=>bm(0x2a5aff)));bl.position.set(.3,1.7,-.2);m.add(bl);m.userData.gw={r,b:bl};return m}
+function gwStartRaid(d,f){const sp=gwSpot(24,44);if(!sp)return false;const th=Math.random()*6.283,ux=Math.cos(th),uz=Math.sin(th);const E={type:'descente',t:0,x:sp.x,z:sp.z,d,f,npcs:[],meshes:[],G:[],C:[],dur:70};
+  const nG=ri(2,4);for(let i=0;i<nG;i++){const n=evNpc({role:'ganger',fac:f},sp.x+rnd(-2,2),sp.z+rnd(-2,2));n.arme='flingue';E.G.push(n)}
+  const cx=sp.x+ux*16,cz=sp.z+uz*16;const car=gwPoliceCar(cx+uz*2.5,cz-ux*2.5,Math.atan2(-ux,-uz));E.meshes.push(car);
+  for(let i=0;i<4;i++){const n=evNpc({role:'flic',fac:'ncpd'},cx+rnd(-2,2),cz+rnd(-2,2));if(i<2)gwUnit(n,'swat');n.combat=(n.combat||4)+2;E.C.push(n)}
+  E.npcs=[...E.G,...E.C];T3.evs.push(E);T3.mark={x:sp.x,z:sp.z};showToast(`<b>Descente de police !</b><br>Le SWAT fond sur des ${FN(f)} à deux rues d'ici.`,4500);try{sfx('alarm')}catch(e){}return true}
+function gwEndLog(E){const D=S.dist[E.d];if(E.logged)return;E.logged=true;
+  if(E.type==='fusillade'){const aD=E.A.every(downOf),bD=E.B.every(downOf);const w=aD&&!bD?E.b:bD&&!aD?E.a:null;const k=E.kills||0;
+    const e=ev(`Fusillade en pleine rue à ${D.name} entre ${FN(E.a)} et ${FN(E.b)}${k?` : ${k} mort${k>1?'s':''}`:''}. ${w?`Les ${FN(w)} tiennent la rue.`:E.copsIn?`La police disperse tout le monde.`:`Les deux camps décrochent.`}`,{d:E.d,causes:[E.kev],kind:'clash',gos:`T'as entendu les coups de feu ? Une vraie guerre, en pleine rue.`});
+    addCrime(E.d,4,e);relChange(E.a,E.b,-8,e);if(w){const l=w===E.a?E.b:E.a;D.ctrl[l]=Math.max(0,(D.ctrl[l]||0)-.03);D.ctrl[w]=(D.ctrl[w]||0)+.02}}
+  else{const arr=E.G.filter(n=>n.surr&&!downOf(n)).length,k=E.kills||0;const e=ev(`Descente de police chez les ${FN(E.f)} à ${D.name} : ${arr} arrestation${arr>1?'s':''}${k?`, ${k} mort${k>1?'s':''}`:''}.`,{d:E.d,causes:[E.kev],kind:'police',gos:`Le SWAT a nettoyé le coin. Les ${FN(E.f)} vont se faire discrets.`});
+    D.ctrl[E.f]=Math.max(0,(D.ctrl[E.f]||0)-.03);if(arr)showToast(`<b>Descente terminée</b><br>${arr} ${FN(E.f)} embarqué${arr>1?'s':''} par la police.`,3500)}}
+function gwTickE(E,dt){const D=S.dist[E.d];
+  if(E.type==='fusillade'){for(const n of E.A)gwFighter(E,n,[...E.B,...E.cops],dt,0xffd27a,11);for(const n of E.B)gwFighter(E,n,[...E.A,...E.cops],dt,0xffd27a,11);for(const n of E.cops)gwFighter(E,n,[...E.A,...E.B],dt,0x9ad8ff,13);
+    if(!E.copsIn&&E.t>16&&(D.police||0)>3){E.copsIn=true;const sp=gwSpot(20,40)||{x:E.x+12,z:E.z+12};for(let i=0;i<3;i++){const n=evNpc({role:'flic',fac:'ncpd'},sp.x+rnd(-1.5,1.5),sp.z+rnd(-1.5,1.5));if((D.police||0)>25&&i===0)gwUnit(n,'swat');E.cops.push(n);E.npcs.push(n)}const car=gwPoliceCar(sp.x+2.5,sp.z,0);E.meshes.push(car);showToast(`<b>Sirènes</b><br>La police arrive sur la fusillade.`,3000)}
+    const aD=E.A.every(downOf),bD=E.B.every(downOf);if((aD||bD||E.t>=E.dur)&&!E.logged){gwEndLog(E);E.dur=Math.min(E.dur,E.t+12)}if(E.t>=E.dur){gwEndLog(E);endEvent(E)}}
+  else{for(const n of E.C)gwFighter(E,n,E.G.filter(g=>!g.surr),dt,0x9ad8ff,9);
+    for(const n of E.G){const c=chOf(n);if(!c||downOf(n))continue;if(n.surr){animChar(c.g,false,1,'hands');continue}
+      if(E.t>3&&n._dec==null)n._dec=Math.random()<.5?'surr':'fight';if(n._dec==='surr'&&E.t>4){n.surr=true;try{bubble(c.g,pick([`« C'est bon, c'est bon ! »`,`« Tirez pas ! »`,`« J'ai rien fait ! »`]),2.4)}catch(e){}continue}
+      if(n._dec==='fight')gwFighter(E,n,E.C,dt,0xffd27a,10);else{const cc=chOf(E.C[0]);if(cc)faceTo(c.g,cc.g.position.x-c.g.position.x,cc.g.position.z-c.g.position.z);animChar(c.g,false)}}
+    for(const m of E.meshes){const u=m.userData.gw;if(u){const on=Math.floor(E.t*4)%2===0;u.r.visible=on;u.b.visible=!on}}
+    const fighting=E.G.filter(n=>!downOf(n)&&!n.surr&&n._dec!=='surr').length;if(E.t>6&&!fighting&&!E.logged){gwEndLog(E);E.dur=Math.min(E.dur,E.t+8)}if(E.t>=E.dur){gwEndLog(E);endEvent(E)}}}
+{const _lpG=loop3;loop3=function(){_lpG();try{if(!S||GT.pause||!T3.world3||!T3.player)return;const dt=1/60;GWT.snd-=dt;const L=loc(P().loc);if(L.type!=='rue')return;
+  if(!GWT.init){GWT.init=true;try{gwApplyBase();gwTrim()}catch(e){}}
+  for(const E of T3.evs.slice())if(E.type==='fusillade'||E.type==='descente')gwTickE(E,dt)
+  GWT.t-=dt;if(GWT.t>0||S.fight||S.enc||T3.evs.length>=2||T3.evs.some(e=>e.type==='fusillade'||e.type==='descente'))return;GWT.t=rnd(60,120);
+  const G=gwS(),d=L.d,D=S.dist[d],h=hour(),night=h>=21||h<5;const gs=GANGS.filter(g=>gangAlive(g)&&(D.ctrl[g]||0)>=.05);
+  const pc=G.pend[d],pr=G.raid[d];
+  if(pc&&gangAlive(pc.a)&&gangAlive(pc.b)&&R()<.7){if(gwStartFus(d,pc.a,pc.b))delete G.pend[d];return}
+  if(pr&&gangAlive(pr.f)&&R()<.7){if(gwStartRaid(d,pr.f))delete G.raid[d];return}
+  if(gs.length>=2&&R()<(night?.16:.05)){const a=gs[0],b=gs.find(g=>g!==a&&rel(a,g)<-20)||gs[1];gwStartFus(d,a,b);return}
+  if(gs.length&&(D.police||0)>8&&R()<.05)gwStartRaid(d,pick(gs))}catch(e){console.error(e)}}}
+/* (le temps des évènements, E.t, est avancé par eventsTick) */
+
+/* ---------- les gangs dans le téléphone ---------- */
+{const _rtG=renderTel;renderTel=function(){_rtG();try{const G=gwS();let h=`<h3>Guerre des gangs</h3>`;const day=dayN();
+  for(const f of GANGS){if(f==='pg'||!FAC[f])continue;const dead=G.dead[f]!=null;const ds=Object.keys(S.dist).filter(d=>(S.dist[d].ctrl[f]||0)>=.05);const top=Object.keys(S.dist).filter(d=>topGang(d)===f);const m=gMembers(f).length;
+    h+=`<div class="kv"><span style="color:${FAC[f].c}">${esc(FN(f))}</span><span>${dead?`rayés de la carte (jour ${G.dead[f]})`:`${top.length} quartier${top.length>1?'s':''} contrôlé${top.length>1?'s':''} · présents dans ${ds.length} · ${m} membres`}</span></div>`}
+  const evs=S.events.filter(e=>['clash','police','turf','provoc'].includes(e.kind)&&day-e.day<=3).slice(-4).reverse();if(evs.length)h+=evs.map(e=>`<div class="meta">${esc(e.text||'')}</div>`).join('');
+  const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
