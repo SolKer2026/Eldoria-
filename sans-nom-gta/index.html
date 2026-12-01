@@ -6555,7 +6555,7 @@ function vmTick(){const now=performance.now();const dt=Math.min(.1,(now-VMLAST)/
   if(isG){const bw=document.getElementById('bWeap');if(bw){const t=(WEAP[w].short||w)+' · '+vmAmmoTxt(w);if(bw.textContent!==t)bw.textContent=t}}
   if(!show){if(c.style.display!=='none')c.style.display='none';return}
   if(c.style.display!=='block')c.style.display='block';
-  const por=innerWidth<innerHeight;const s=por?innerWidth/VMW*1.5:Math.min(innerWidth/VMW,innerHeight/VMH)*.86;c.style.right=(por?0:Math.round(innerWidth*.07))+'px';const cw=Math.round(VMW*s),ch=Math.round(VMH*s);const sz=cw+'x'+ch;if(sz!==VMSZ){VMSZ=sz;c.style.width=cw+'px';c.style.height=ch+'px'}
+  const por=innerWidth<innerHeight;const s=por?innerWidth/VMW*1.5:Math.min(innerWidth/VMW,innerHeight/VMH)*.86;c.style.right=Math.round(-innerWidth*(por?.14:.02))+'px';const cw=Math.round(VMW*s),ch=Math.round(VMH*s);const sz=cw+'x'+ch;if(sz!==VMSZ){VMSZ=sz;c.style.width=cw+'px';c.style.height=ch+'px'}
   const nav=document.getElementById('nav');const nh=nav&&nav.offsetHeight||0;c.style.bottom=(por?nh+Math.round(innerHeight*.08):nh-Math.round(s*4))+'px';
   const mv=Math.min(1,(T3.walkV||0)/4.5)*(VM.anim?0:1);const sp=GT.sprint?1.6:1;const bx=Math.sin((T3.bob||0)*.95)*5*s/4*mv*sp,by=Math.abs(Math.cos((T3.bob||0)*.95))*4*s/4*mv*sp;
   c.style.transform=`translate(${bx.toFixed(1)}px,${by.toFixed(1)}px)`;
