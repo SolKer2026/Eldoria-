@@ -3881,7 +3881,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   if(b.dataset.pgbail){const n=S.npcs[+b.dataset.pgbail];const p=P();if(n&&p.eddies>=300){p.eddies-=300;n.jail=dayN()-1;n.op+=15;remember(n,`a été sorti de garde à vue grâce à toi`);sms(n.prenom,`Je suis dehors. Merci, chef.`)}save();render();return}});
 /* intérieur de l'hôpital */
 function buildHopital(L,W){const{hw,hd}=roomShell(L,W,18,12,0xdfe6ea,0xe8eef2,false);for(let k=0;k<4;k++){const x=-hw+2.5+k*4;addBox(W,1.6,.6,3,0xf0f0f0,x,.4,-hd+2.2,{col:true});addBox(W,1.5,.15,.9,0x9ad8ff,x,.78,-hd+1.1,{out:0});addBox(W,.1,1.8,.1,0xaaaaaa,x+1,.9,-hd+.8,{out:0});addBox(W,.4,.3,.05,0x2ee6d6,x+1,1.7,-hd+.8,{basic:true,out:0})}
-  addBox(W,5,1.1,1.2,0xc8d4dc,0,.55,hd-3.6,{col:true});addSign(W,L.id==='hey_hopital'?'CLINIQUE':'SAINT-CLAIRE','#ff3e7f',0,3.9,-hd+.05,0,false);addBox(W,.9,.25,.25,0xff2a2a,hw-1,3.2,-hd+.1,{basic:true,out:0});addBox(W,.25,.9,.25,0xff2a2a,hw-1,3.2,-hd+.1,{basic:true,out:0});T3.spots.owner={x:0,z:hd-4.6};addLight(W,'#f0f8ff',0,3.4,0,1.6,18)}
+  addBox(W,5,1.1,1.2,0xc8d4dc,0,.55,hd-5.8,{col:true});addSign(W,L.id==='hey_hopital'?'CLINIQUE':'SAINT-CLAIRE','#ff3e7f',0,3.9,-hd+.05,0,false);addBox(W,.9,.25,.25,0xff2a2a,hw-1,3.2,-hd+.1,{basic:true,out:0});addBox(W,.25,.9,.25,0xff2a2a,hw-1,3.2,-hd+.1,{basic:true,out:0});T3.spots.owner={x:0,z:hd-7};addLight(W,'#f0f8ff',0,3.4,0,1.6,18)}
 NEWROOM.hopital=buildHopital;
 const _ensureLifeLocs=ensureLifeLocs;
 ensureLifeLocs=function(){_ensureLifeLocs();for(const id of['city_hopital','hey_hopital']){const L=S.locs[id];if(L&&L.owner==null){const sx=R()<.5?'F':'M';const n=mkNpc({role:'patron',d:L.d,sexe:sx,job:'médecin urgentiste',sched:[[0,24,id]]});L.owner=n.id}}};
@@ -8438,6 +8438,73 @@ addEventListener('blur',()=>{T3.lmb=false});
 /* les événements et les habitants qui arrivent dans la rue apparaissent hors de ta vue et pas collés à toi */
 {const _ws=worldSpot;worldSpot=function(){let s=_ws();if(!T3.world3||!T3.player)return s;const p=T3.player.position;for(let k=0;k<8;k++){if(s&&Math.hypot(s.x-p.x,s.z-p.z)>=15&&!onScreen(s.x,s.z))return s;const t=_ws();if(t)s=t}return s}}
 {const _es=evSpot;evSpot=function(){let s=_es();if(!s)return s;for(let k=0;k<6&&onScreen(s.x,s.z);k++){const t=_es();if(t)s=t}return s}}
+
+/* ===================== KO → HÔPITAL, INTÉRIEURS DÉGAGÉS, BOUTIQUES DE RUE =====================
+   - K.-O. : on se réveille toujours à l'hôpital, sans étoiles, sans mandat ni avis de recherche placardé.
+   - Intérieurs : si le joueur apparaît dans un meuble (comptoir, lit…), on le pose à l'endroit libre le
+     plus proche ; un contrôle tourne aussi en continu pour ne jamais rester coincé.
+   - Boutiques de rue : les portes « PHARMACIE », « SUPÉRETTE », « KEBAB », « ARMURERIE »… s'ouvrent.
+     La boutique devient un vrai lieu à la première visite (gérant, horaires, stock, point sur la carte). */
+playerDown=function(by){const p=P();try{bigText(`K.-O.`,'#ff3b3b');GT.desat=1.4;GT.hurt=1}catch(e){}
+  try{injure(pick(['cotes','commotion','fracture_bras','fracture_jambe']),`Tu t'écroules.`)}catch(e){}
+  S.fight=null;S.enc=null;T3.inFight=false;log(`Tout devient noir…`,'bad');const tier=ttOk();
+  toHospital(tier?'':`Quelqu'un a appelé une ambulance.`,!!tier);
+  try{if(by)ev(`Tu t'es fait laminer par ${fullName(by)}.`,{player:true,kind:'perso',pub:false})}catch(e){}vib(400)};
+{const _th=toHospital;toHospital=function(a,b){const r=_th(a,b);const p=P();
+  p.warrant=false;p.charges=[];if(S.poster){S.poster=null;T3.turfDirty=true}p.heat=0;WS.h0=0;wsClear();
+  try{for(const n of T3.cops||[])evRelease(n);T3.cops=[]}catch(e){}
+  try{if(GT.pcars)for(const c of GT.pcars.slice())pcarDel(c)}catch(e){}
+  log(`Les flics ont perdu ta trace : plus d'étoiles, plus d'avis de recherche.`,'dim');return r}}
+
+/* ---------- jamais coincé dans un meuble ---------- */
+function freeNear(x,z,r,isB){isB=isB||((a,b)=>blocked(a,b,r));const nearDoor=(a,b)=>!T3.world3&&(T3.doors||[]).some(d=>Math.hypot(d.x-a,d.z-b)<1.8);
+  if(!isB(x,z)&&!nearDoor(x,z))return null;let fb=null;
+  for(let d=.35;d<16;d+=.35){const n=Math.max(8,Math.round(d*10));for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*d,nz=z+Math.sin(a)*d;if(isB(nx,nz))continue;if(!nearDoor(nx,nz))return{x:nx,z:nz};if(!fb)fb={x:nx,z:nz}}}
+  return fb}
+function unstickPlayer(){if(!T3.player||T3.drive)return false;const pl=T3.player.position;let q;
+  if(T3.world3)q=blockedWorld(pl.x,pl.z,.3)?freeNear(pl.x,pl.z,.3,(a,b)=>blockedWorld(a,b,.45)):null;
+  else q=blocked(pl.x,pl.z,.3)?freeNear(pl.x,pl.z,.45):null;
+  if(!q)return false;pl.x=q.x;pl.z=q.z;return true}
+{const _bs=buildScene;buildScene=function(){const r=_bs.apply(this,arguments);try{if(!T3.world3&&T3.player){const pl=T3.player.position;
+  const q=freeNear(pl.x,pl.z,.45);if(q){pl.x=q.x;pl.z=q.z;CAM3.position.set(q.x*.5,22,q.z+19)}}}catch(e){}return r}}
+{let stuckT=0;const _lpU=loop3;loop3=function(){_lpU();try{if(!S||GT.pause||!T3.player||T3.drive||T3.ride){stuckT=0;return}const pl=T3.player.position;
+  const b=T3.world3?blockedWorld(pl.x,pl.z,.25):blocked(pl.x,pl.z,.25);if(b){stuckT+=1/60;if(stuckT>.5){stuckT=0;unstickPlayer()}}else stuckT=0}catch(e){}}}
+
+/* ---------- boutiques de rue où l'on peut entrer ---------- */
+BOUT.push(['ARMURERIE','#ff5a3a',10,20]);
+const BQT={
+  'PHARMACIE':{t:'pharmacie',n:`Pharmacie`,items:['bandage','medikit','antidoul','bounce','injecteur'],mul:1,restock:2},
+  'SUPÉRETTE':{t:'epicerie',n:`Supérette`,items:['onigiri','burger','ramen_i','pizza','cafe','nicola','eau','biere','whisky','bandage'],mul:1.05,restock:-3},
+  'TABAC':{t:'epicerie',n:`Tabac-presse`,items:['cafe','nicola','eau','biere','whisky','onigiri'],mul:1.1,restock:-3},
+  'BOULANGERIE':{t:'epicerie',n:`Boulangerie`,items:['onigiri','burger','pizza','cafe','eau','nicola'],mul:.95,restock:-2},
+  'KEBAB':{t:'epicerie',n:`Kebab`,items:['burger','pizza','scop','nicola','eau','biere'],mul:.9,restock:-2},
+  'CAFÉ':{t:'epicerie',n:`Café`,items:['cafe','onigiri','pizza','eau','nicola','biere'],mul:1,restock:-2},
+  'FRIPERIE':{t:'vetements',n:`Friperie`,ward:{st:['rue','travail','montagne','sport'],max:220,mul:.85,size:80}},
+  'ARMURERIE':{t:'armurerie',n:`Armurerie`,items:['couteau','batte','machette','pistolet','lexington','overture','saratoga','ajax','mun_p','mun_f','mun_r','kevlar','gilet'],mul:1.05,legal:1,restock:0,buy:['Armes','Protection']}};
+const BQN=['Moreau','Okafor','Tanaka','Varga','Silva','Kowalski','Nguyen','Haddad','Ferreira','Lindqvist','Rossi','Benali','Park','Duval','Ortega','Ivanova','Mbeki','Castillo','Sato','Novak'];
+function bqId(o){return'bq_'+o.c.a+'_'+o.c.b+'_'+o.side+'_'+Math.round(o.x)+'_'+Math.round(o.z)}
+function bqFront(o,k){const n=PNORM[o.side];return{x:o.x+n[0]*k,z:o.z+n[1]*k}}
+function bqReg(L){const T=BQT[L.bq];if(!T)return;if(T.items)SHOPX[L.id]={items:T.items.filter(i=>IT[i]),mul:T.mul,restock:T.restock,legal:T.legal,buy:T.buy};if(T.ward)WSHOP[L.id]=T.ward;
+  if(T3.doorMap&&L.bqd)T3.doorMap.byLoc[L.id]={x:L.bqd.x,z:L.bqd.z-2.6,fz:L.bqd.fz,bq:1}}
+function bqRegAll(){if(!S||!S.locs)return;for(const id in S.locs){const L=S.locs[id];if(L&&L.bq)bqReg(L)}}
+function bqMake(o){const T=BQT[o.b[0]];if(!T)return null;const id=bqId(o);if(S.locs[id])return S.locs[id];const fr=bqFront(o,1.6);const d=distAt(fr.x,fr.z);if(!d||!S.dist[d]||!RUE[d])return null;
+  const nm=BQN[Math.floor(h2(o.c.a*5+o.side,o.c.b*7+Math.round(o.x),77)*BQN.length)];const name=`${T.n} ${nm}`;
+  const desc={pharmacie:`Une petite pharmacie de quartier : croix verte, rayons serrés et un pharmacien qui connaît tout le monde.`,epicerie:`Un commerce de quartier : néons, frigos qui ronronnent et un comptoir près de l'entrée.`,vetements:`Une friperie de quartier : portants bondés, vieilles vestes et bonnes affaires.`,armurerie:`Une armurerie de quartier : vitrines blindées, cibles en carton et un vendeur qui vérifie ton permis du coin de l'œil.`}[T.t];
+  mkLoc(id,d,T.t,name,desc,{});const L=S.locs[id];L.bq=o.b[0];L.bqd={x:fr.x,z:fr.z,fz:o.z};
+  let oh=o.b[2],ch=o.b[3];if(ch<=oh)ch=24;L.hrs={d:T.t==='armurerie'?[0,1,2,3,4,5]:[0,1,2,3,4,5,6],o:oh,c:ch};
+  try{const sx=R()<.5?'F':'M';const n=mkNpc({role:'marchand',d,sexe:sx,job:sx==='F'?'gérante':'gérant',sched:[[oh,ch,id]]});L.owner=n.id;buildRoutine(n)}catch(e){console.error(e)}
+  bqReg(L);T3.doorSig=null;return L}
+{const _ho=hoursOf;hoursOf=function(L){if(L&&L.hrs)return L.hrs;return _ho(L)}}
+/* les boutiques de rue ne doivent pas déplacer les portes des lieux de la carte */
+{const _pdq=planDoors;planDoors=function(){const hid={};if(S&&S.locs)for(const id in S.locs)if(S.locs[id]&&S.locs[id].bq){hid[id]=S.locs[id];delete S.locs[id]}
+  try{return _pdq.apply(this,arguments)}finally{Object.assign(S.locs,hid);bqRegAll()}}}
+{const _el=ensureLifeLocs;ensureLifeLocs=function(){const r=_el.apply(this,arguments);try{bqRegAll()}catch(e){}return r}}
+/* une boutique ouvrable : anneau au sol devant la porte */
+{const _pb=pdBuild;pdBuild=function(o){const D=_pb(o);try{if(o.kind==='shop'&&BQT[o.b[0]]){const r=new THREE.Mesh(sgeo('bqring',()=>new THREE.RingGeometry(.55,.68,4,1,Math.PI/4)),sharedMat('bqring'+o.b[1],()=>bm(new THREE.Color(o.b[1]).getHex())));r.rotation.x=-Math.PI/2;r.position.set(0,.05,.95);D.g.add(r);D.ring=r}}catch(e){}return D}}
+function bqEnter(o){const L=bqMake(o);if(!L){showToast(`Fermé au public.`);return}try{pdUse(o,1.6)}catch(e){}enterLoc(L.id)}
+{let lastO=null;const _lpB=loop3;loop3=function(){_lpB();try{if(!S||GT.pause||!T3.world3||T3.drive||T3.ride||SHEET||!T3.player||TAB!=='scene')return;const pl=T3.player.position;let hit=null;
+  for(const D of PD.live.values()){const o=D.o;if(o.kind!=='shop'||!BQT[o.b[0]])continue;if(D.ring)D.ring.rotation.z+=.012;const f=bqFront(o,.95);if(Math.hypot(f.x-pl.x,f.z-pl.z)<.8){hit=o;break}}
+  if(hit&&hit!==lastO&&T3.cool<=0){lastO=hit;if(S.fight){try{rtFlee(`Tu t'engouffres dans une boutique et tu sèmes tes agresseurs.`)}catch(e){}}bqEnter(hit)}else if(!hit)lastO=null}catch(e){console.error(e)}}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
