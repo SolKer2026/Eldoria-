@@ -6457,7 +6457,7 @@ function doorsTick(t,dt){if(!t.doors)return;for(const k in t.doors){const d=t.do
 const doorsOpen=t=>!!t.doors&&Object.values(t.doors).some(d=>d.a>.05||d.to>0);
 /* points autour de la voiture (repère de la voiture : +z = avant, +x = côté conducteur) */
 const _cl=new THREE.Vector3();
-function carPt(t,x,z){_cl.set(x,0,z);t.m.localToWorld(_cl);return{x:_cl.x,z:_cl.z}}
+function carPt(t,x,z){t.m.updateWorldMatrix(true,false);_cl.set(x,0,z);t.m.localToWorld(_cl);return{x:_cl.x,z:_cl.z}}
 function seatPt(t,side){const D=carDims(t);return carPt(t,D.moto?0:side*(D.w/2-.45),D.moto?0:(D.cab[3]||0)+D.cab[2]*.12)}
 function doorPt(t,side){const D=carDims(t);return carPt(t,side*(D.w/2+(D.moto?.7:.62)),D.moto?0:(D.cab[3]||0)+D.cab[2]*.12)}
 /* pose « assis » : le personnage se baisse pour entrer ou sortir */
@@ -7146,6 +7146,28 @@ function spawnCar(mk){if(!S||!T3.world3||!T3.player||loc(P().loc).type!=='rue'){
 document.addEventListener('click',e=>{const b=e.target.closest('#pause [data-pcars],#pause [data-pspawn]');if(!b||!S)return;e.stopPropagation();
   if(b.dataset.pcars){PTAB='cars';renderPause();return}
   let mk=b.dataset.pspawn;if(mk==='__rnd'){const L=carModels();mk=pick(L)[0]}if(spawnCar(mk))closePause()},true);
+/* ===================== LE JOUEUR MONTE / DESCEND DE SA VOITURE : PORTIÈRE ET POSE ASSISE ===================== */
+const PCAR={m:null};const PSEQ={k:null,t:0};
+function pcarSync(){if(PCAR.m!==T3.carMesh){PCAR.m=T3.carMesh;PCAR.doors=null}return PCAR.m?PCAR:null}
+function pseqEnd(){const sp=T3.player&&T3.player.userData.sp;if(sp){sp.material.depthTest=false;sp.renderOrder=10}if(T3.player)T3.player.position.y=0;PSEQ.k=null}
+const _enterCarP=enterCar;enterCar=function(){if(PSEQ.k)return;const c=pcarSync();const pl=T3.player&&T3.player.position;
+  if(!c||!pl||!T3.world3||T3.view==='fps'||carDims(c).moto||Math.hypot(c.m.position.x-pl.x,c.m.position.z-pl.z)>6.5){_enterCarP();return}
+  PSEQ.k='in';PSEQ.t=0;PSEQ.x0=pl.x;PSEQ.z0=pl.z;PSEQ.last=null;doorOpen(c,1,true);const sp=T3.player.userData.sp;sp.material.depthTest=true;sp.renderOrder=0};
+const _exitCarP=exitCar;exitCar=function(){const was=T3.drive;_exitCarP();const c=pcarSync();if(!was||!c||!T3.player||!T3.world3||T3.view==='fps'||carDims(c).moto)return;
+  const end={x:T3.player.position.x,z:T3.player.position.z};const dp=doorPt(c,1);if(!blocked(dp.x,dp.z,.3)){end.x=dp.x;end.z=dp.z}
+  PSEQ.k='out';PSEQ.t=0;PSEQ.end=end;PSEQ.last=null;doorOpen(c,1,true);const sp=T3.player.userData.sp;sp.material.depthTest=true;sp.renderOrder=0;T3.player.visible=false};
+function pseqTick(dt){const c=pcarSync();if(c)doorsTick(c,dt);if(!PSEQ.k)return;const g=T3.player;if(!g||!c||!T3.world3){pseqEnd();return}
+  /* téléportation extérieure (trajet, fourrière…) : on abandonne l'animation */
+  if(PSEQ.last&&Math.hypot(g.position.x-PSEQ.last.x,g.position.z-PSEQ.last.z)>2.5){pseqEnd();return}
+  PSEQ.t+=dt;const t=PSEQ.t;const dp=doorPt(c,1),st=seatPt(c,1);
+  if(PSEQ.k==='in'){if(t<.35){const u=t/.35;g.position.set(PSEQ.x0+(dp.x-PSEQ.x0)*u,0,PSEQ.z0+(dp.z-PSEQ.z0)*u);faceTo(g,dp.x-PSEQ.x0,dp.z-PSEQ.z0);animChar(g,true,1)}
+    else{const u=Math.min(1,(t-.35)/.5);g.position.set(dp.x+(st.x-dp.x)*u,-.7*u,dp.z+(st.z-dp.z)*u);faceTo(g,st.x-dp.x,st.z-dp.z);animChar(g,false);sitPose(g);
+      if(u>=1){pseqEnd();g.position.set(c.m.position.x,0,c.m.position.z);_enterCarP();doorOpen(c,1,false,.2);return}}}
+  else{if(t<.28){g.visible=false;g.position.set(st.x,-.7,st.z)}else{g.visible=true;const u=Math.min(1,(t-.28)/.55);const e=PSEQ.end;
+      g.position.set(st.x+(e.x-st.x)*u,-.7*(1-u),st.z+(e.z-st.z)*u);faceTo(g,e.x-st.x,e.z-st.z);animChar(g,false);if(u<.65)sitPose(g);
+      if(u>=1){pseqEnd();doorOpen(c,1,false,.45);return}}}
+  PSEQ.last={x:g.position.x,z:g.position.z}}
+let PSQT=performance.now();
 /* départ : 9 mm avec silencieux et viseur holographique, chargeur plein et munitions */
 function vmStarter(){if(!S||!S.p)return;const p=P();
   if(!p.vmStarter){p.vmStarter=1;if(!p.inv.pistolet)p.inv.pistolet=1;p.inv.mun_p=Math.max(p.inv.mun_p||0,75);p.wmods=p.wmods||{};p.wmods.pistolet=Object.assign({},p.wmods.pistolet,{sil:true,scope:true});p.magL=p.magL||{};p.magL.pistolet=15;T3.weapon='pistolet';VM.eq=true;save();
@@ -7153,6 +7175,7 @@ function vmStarter(){if(!S||!S.p)return;const p=P();
   if(!VM.eq){VM.eq=true;if((!T3.weapon||T3.weapon==='poings')&&hasW('pistolet'))T3.weapon='pistolet'}}
 {const _lpVM=loop3;loop3=function(){_lpVM();try{if(S&&!TITLE)vmStarter();vmTick()}catch(e){console.error(e)}}}
 
+{const _lpPS=loop3;loop3=function(){_lpPS();const n=performance.now();const dt=Math.min(.05,(n-PSQT)/1000);PSQT=n;try{if(S&&!GT.pause&&T3.world)pseqTick(dt)}catch(e){console.error(e);pseqEnd()}}}
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
