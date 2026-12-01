@@ -5886,7 +5886,7 @@ function gseg(k,vals){return`<div class="seg">${vals.map(([v,l])=>`<button class
 function renderPause(){let e=document.getElementById('pause');if(!e){e=document.createElement('div');e.id='pause';document.body.appendChild(e)}
   const tabs=`<div class="ptabs"><button class="${PTAB==='main'?'on':''}" data-pt="main">Jeu</button><button class="${PTAB==='gfx'?'on':''}" data-pt="gfx">Réglages</button><button class="${PTAB==='keys'?'on':''}" data-pt="keys">Commandes</button></div>`;
   let body='';
-  if(PTAB==='main')body=`<div class="pmain"><button class="pbtn" data-pa="resume">▶  Reprendre</button><button class="pbtn" data-pa="save">💾  Sauvegarder maintenant</button><button class="pbtn" data-pa="map">🗺  Carte de la ville</button><button class="pbtn" data-pt="gfx">⚙  Graphismes et réglages</button><button class="pbtn" data-pt="keys">⌨  Commandes</button><button class="pbtn" data-parsenal="1">🔫  Arsenal complet : recevoir toutes les armes</button></div>
+  if(PTAB==='main')body=`<div class="pmain"><button class="pbtn" data-pa="resume">▶  Reprendre</button><button class="pbtn" data-pa="save">💾  Sauvegarder maintenant</button><button class="pbtn" data-pa="map">🗺  Carte de la ville</button><button class="pbtn" data-pt="gfx">⚙  Graphismes et réglages</button><button class="pbtn" data-pt="keys">⌨  Commandes</button><button class="pbtn" data-parsenal="1">🔫  Arsenal complet : recevoir toutes les armes</button><button class="pbtn" data-pcars="1">🚗  Faire apparaître une voiture</button></div>
     <p style="color:#8a93a8;font-size:12px;margin-top:14px">${esc(P().name)} · Jour ${dayN()} · ${P().eddies} $ · réputation ${P().rep}</p>`;
   else if(PTAB==='gfx')body=`<div class="prow"><span>Qualité graphique</span>${gseg('gq',[['bas','Bas'],['moyen','Moyen'],['haut','Élevé']])}</div>
     <div class="prow"><span>Bloom néon et étalonnage</span>${gseg('pp',[[true,'Oui'],[false,'Non']])}</div>
@@ -7126,6 +7126,26 @@ function wspTick(){if(!S||!T3.world||!T3.player)return;
   const F=S.fight;for(const [n,c] of T3.chars){const g=c.g;if(!g)continue;const hostile=F&&F.en.includes(n.id);const cop=n.fac==='ncpd'||n.role==='flic';const arme=cop?'flingue':n.arme;const ww=WHNPC[arme];
     if(!ww||!(hostile||cop)||c.ko||!n.alive){wspHide(g);aimSet(g,n,null)}else{aimSet(g,n,aimKey(ww,{}));wspPlace(g,ww,{},null,0,false)}}}
 {const _lpWS=loop3;loop3=function(){_lpWS();try{if(!GT.pause)wspTick()}catch(e){console.error(e)}}}
+/* ===================== FAIRE APPARAÎTRE UNE VOITURE (MENU PAUSE) ===================== */
+function carModels(){const seen=new Set(),out=[];for(const[k,M]of Object.entries(CARM)){if(!M||!M.n||!M.b||seen.has(M))continue;seen.add(M);out.push([k,M])}return out.sort((a,b)=>(a[1].t||'').localeCompare(b[1].t||'')||a[1].n.localeCompare(b[1].n))}
+function spawnCar(mk){if(!S||!T3.world3||!T3.player||loc(P().loc).type!=='rue'){showToast(`Sors dans la rue pour faire apparaître une voiture.`,3000);return false}
+  const p=P();const M=CARM[mk];if(!M)return false;if(T3.drive)exitCar();let note='';
+  if(p.car){if(p.car.legal&&!p.car.company&&!p.car.spawned){p.cars=p.cars||[];p.cars.push(Object.assign({},p.car,{wx:null,wz:null}));note=`<br><span class="dim">Ton ancienne ${esc((CARM[p.car.m]||{n:'voiture'}).n)} est rangée au garage.</span>`}
+    if(T3.carMesh){if(T3.carMesh.parent)T3.carMesh.parent.remove(T3.carMesh);disposeGroup(T3.carMesh)}T3.carMesh=null;p.car=null;delete p.inv.voiture}
+  const pl=T3.player.position;const f=aimDir();const rx=-f.z,rz=f.x;let spot=null;
+  const C=[];for(const[d,l]of[[2,3.6],[2,-3.6],[4,3.6],[4,-3.6],[1,5],[1,-5],[6,4],[6,-4],[6,0],[8,0],[3,7],[3,-7]]){const x=pl.x+f.x*d+rx*l,z=pl.z+f.z*d+rz*l;
+    if(blockedWorld(x,z,1.5)||blockedWorld(x+f.x*2,z+f.z*2,1)||blockedWorld(x-f.x*2,z-f.z*2,1))continue;C.push({x,z,road:onRoad(x,z)})}spot=C.find(c=>c.road)||C[0]||null;
+  if(!spot)spot={x:pl.x+f.x*4.5,z:pl.z+f.z*4.5};
+  const cols=M.cols||[0xc81e1e,0x2a2a3a,0xe8e8e8];p.car={col:pick(cols),wx:spot.x,wz:spot.z,a:Math.atan2(f.x,f.z),m:mk,hp:M.hp||100,legal:true,spawned:true};p.inv.voiture=1;
+  syncCar();save();showToast(`<b>${esc(M.n)}</b> · ${esc(M.t||'')}<br>Elle t'attend devant toi. <span class="dim">E / bulle : monter</span>${note}`,4500);return true}
+{const _rpC=renderPause;renderPause=function(){_rpC();if(PTAB!=='cars')return;const box=document.querySelector('#pause .pbox');if(!box)return;
+  let h=`<div style="color:#cfd6e0;font-size:13px;margin:6px 0 10px">Choisis un modèle : il apparaît devant toi, et devient ta voiture.</div><div class="pmain" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:55vh;overflow:auto">`;
+  h+=`<button class="pbtn" data-pspawn="__rnd" style="font-size:13px;padding:9px 10px">🎲  Au hasard</button>`;
+  for(const[k,M]of carModels())h+=`<button class="pbtn" data-pspawn="${k}" style="font-size:13px;padding:8px 10px;text-align:left"><b>${esc(M.n)}</b><br><span style="color:#8a93a8;font-size:11px">${esc(M.t||'')}${M.police?' · police':''}</span></button>`;
+  h+=`</div>`;box.innerHTML=`<h1>VOITURES</h1>`+h+`<div class="pmain" style="margin-top:10px"><button class="pbtn" data-pt="main">◀  Retour</button><button class="pbtn" data-pa="resume">▶  Reprendre</button></div>`}}
+document.addEventListener('click',e=>{const b=e.target.closest('#pause [data-pcars],#pause [data-pspawn]');if(!b||!S)return;e.stopPropagation();
+  if(b.dataset.pcars){PTAB='cars';renderPause();return}
+  let mk=b.dataset.pspawn;if(mk==='__rnd'){const L=carModels();mk=pick(L)[0]}if(spawnCar(mk))closePause()},true);
 /* départ : 9 mm avec silencieux et viseur holographique, chargeur plein et munitions */
 function vmStarter(){if(!S||!S.p)return;const p=P();
   if(!p.vmStarter){p.vmStarter=1;if(!p.inv.pistolet)p.inv.pistolet=1;p.inv.mun_p=Math.max(p.inv.mun_p||0,75);p.wmods=p.wmods||{};p.wmods.pistolet=Object.assign({},p.wmods.pistolet,{sil:true,scope:true});p.magL=p.magL||{};p.magL.pistolet=15;T3.weapon='pistolet';VM.eq=true;save();
