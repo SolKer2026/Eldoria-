@@ -2845,7 +2845,7 @@ jail=function(n){const p=P();S.fight=null;S.enc=null;try{if(T3.drive)exitCar()}c
   if(T3.ride)busLeave(true);
   const ch=chargesNow();const L=loc(p.loc);const conf=[];
   for(const k of['pistolet','couteau','glitter','marchandise','datashard','colis'])if(p.inv[k]){conf.push(ITEMS[k].toLowerCase());delete p.inv[k]}
-  if(p.car&&p.inv.voiture&&T3.carMesh&&T3.player&&Math.hypot(T3.carMesh.position.x-T3.player.position.x,T3.carMesh.position.z-T3.player.position.z)<12){if(p.car.legal&&!p.car.company)impound(`saisie lors de ton arrestation`);else{conf.push(`la voiture`);delete p.inv.voiture;p.car=null}}
+  if(p.car&&p.inv.voiture&&T3.carMesh&&T3.player&&Math.hypot(T3.carMesh.position.x-T3.player.position.x,T3.carMesh.position.z-T3.player.position.z)<12){if((p.car.legal||p.car.fake)&&!p.car.company)impound(`saisie lors de ton arrestation`);else{conf.push(`la voiture`);delete p.inv.voiture;p.car=null}}
   if(S.mis)misEnd(`Ton service s'arrête net : tu es arrêté.`,true);
   p.heat=0;p.warrant=false;const st=ncpdFor(L.d);T3.ret=null;pass(60);p.loc=st;
   S.court={ch,st:'garde',day:dayN(),mult:1};S.enc={type:'court'};SHEET=null;
@@ -5382,7 +5382,7 @@ function autoChoices(out,L){const p=P();
   if(L.type==='concession'){const NMS=Object.values(CARM).map(M=>'Acheter : '+M.n+',');for(let i=out.length-1;i>=0;i--)if(NMS.some(n=>out[i].label.startsWith(n)))out.splice(i,1);const o=ownerHere(L);if(!L.closed&&DEALERS[L.id])addC(out,'Commerce',`Entrer dans le showroom (${DEALERS[L.id].length} modèles)`,()=>openShow(L.id,'shop'),{lk:!o,why:`personne pour te recevoir`})}
   if(L.type==='garage'&&!L.closed){const o=ownerHere(L);const pc=p.car;if(o&&pc&&!pc.company){const trust=pc.legal||o.op>=20||(p.sk.rue||0)>=2;addC(out,'Garage',`Atelier de personnalisation (peinture, jantes, néons…)`,()=>openShow(L.id,'atelier'),{lk:!trust,why:`${nm(o)} ne touche pas aux voitures volées des inconnus`})}}
   if(p.home===L.id){const cap=homeCap();const cars=p.cars=p.cars||[];
-    if(p.car&&p.car.legal&&!p.car.company)addC(out,'Chez toi',`Ranger ta ${(CARM[p.car.m]||{n:'voiture'}).n} au garage (${cars.length}/${cap})`,()=>{if(cars.length>=cap)return;cars.push(Object.assign({},p.car,{wx:null,wz:null}));p.car=null;delete p.inv.voiture;if(T3.carMesh&&T3.carMesh.parent)T3.carMesh.parent.remove(T3.carMesh);T3.carMesh=null;log(`Ta voiture est à l'abri au garage.`,'good')},{lk:cars.length>=cap,why:`garage plein (${cap} places)`});
+    if(p.car&&(p.car.legal||p.car.fake)&&!p.car.company)addC(out,'Chez toi',`Ranger ta ${(CARM[p.car.m]||{n:'voiture'}).n} au garage (${cars.length}/${cap})`,()=>{if(cars.length>=cap)return;cars.push(Object.assign({},p.car,{wx:null,wz:null}));p.car=null;delete p.inv.voiture;if(T3.carMesh&&T3.carMesh.parent)T3.carMesh.parent.remove(T3.carMesh);T3.carMesh=null;log(`Ta voiture est à l'abri au garage.`,'good')},{lk:cars.length>=cap,why:`garage plein (${cap} places)`});
     cars.forEach((c,k)=>{const M=CARM[c.m]||{n:'voiture'};addC(out,'Chez toi',`Sortir la ${M.n} du garage`,()=>{if(p.car)return;const q=T3.doorMap&&T3.doorMap.byLoc[L.id];p.car=Object.assign({},c,{wx:q?q.x+5:null,wz:q?q.z+4:null,a:Math.PI/2});p.inv.voiture=1;cars.splice(k,1);T3.carMesh=null;log(`La ${M.n} t'attend devant chez toi.`,'good')},{lk:!!p.car,why:`range d'abord ta voiture actuelle`})})}}
 const _buildChoicesA=buildChoices;buildChoices=function(){const out=_buildChoicesA();try{if(S&&!S.fight&&!S.enc){const L=loc(P().loc);if(L)autoChoices(out,L)}}catch(e){console.error(e)}return out};
 
@@ -8505,6 +8505,114 @@ function bqEnter(o){const L=bqMake(o);if(!L){showToast(`Fermé au public.`);retu
 {let lastO=null;const _lpB=loop3;loop3=function(){_lpB();try{if(!S||GT.pause||!T3.world3||T3.drive||T3.ride||SHEET||!T3.player||TAB!=='scene')return;const pl=T3.player.position;let hit=null;
   for(const D of PD.live.values()){const o=D.o;if(o.kind!=='shop'||!BQT[o.b[0]])continue;if(D.ring)D.ring.rotation.z+=.012;const f=bqFront(o,.95);if(Math.hypot(f.x-pl.x,f.z-pl.z)<.8){hit=o;break}}
   if(hit&&hit!==lastO&&T3.cool<=0){lastO=hit;if(S.fight){try{rtFlee(`Tu t'engouffres dans une boutique et tu sèmes tes agresseurs.`)}catch(e){}}bqEnter(hit)}else if(!hit)lastO=null}catch(e){console.error(e)}}}
+
+/* ===================== OBJETS UTILES ET MARCHÉ VIVANT =====================
+   Nouveaux objets, chacun avec un vrai effet : kit de réparation, outils de crochetage, cagoule,
+   scanner de police, fumigène, boisson énergisante, fausses plaques, faux papiers.
+   Marché : chaque objet a un indice de demande. Acheter fait monter le prix, revendre le fait baisser,
+   les clients du quartier vident les rayons chaque jour (plus vite quand c'est demandé), les boutiques
+   recommandent davantage ce qui part bien, et des événements secouent les prix (saisie de munitions,
+   épidémie, guerre des gangs, promos…). Les tendances sont affichées en boutique et dans le téléphone. */
+DRINK.energie={n:`Boisson énergisante`,p:7,fat:-25,sat:2};defIt('energie',{n:DRINK.energie.n,k:'Nourriture',p:7,cap:25,stack:1,drink:1});
+const GADG={
+  repkit:{n:`Kit de réparation auto`,p:140,cap:6,desc:`répare ta voiture de 45 %`},
+  crochet:{n:`Outils de crochetage`,p:60,cap:8,desc:`+3 aux tentatives de larcin, peut casser`},
+  cagoule:{n:`Cagoule`,p:45,cap:5,once:1,desc:`crimes moins reconnus, pas de portrait-robot`},
+  scanner:{n:`Scanner de fréquences police`,p:650,cap:2,once:1,desc:`tu sèmes la police 50 % plus vite`},
+  fumi:{n:`Fumigène`,p:70,cap:8,desc:`casse la vue des flics pendant 8 s`},
+  fplaque:{n:`Fausses plaques`,p:300,cap:3,desc:`maquille une voiture volée`},
+  fauxid:{n:`Faux papiers`,p:900,cap:2,desc:`efface ton casier pour un entretien d'embauche`}};
+for(const k in GADG)defIt(k,{n:GADG[k].n,k:'Outils',p:GADG[k].p,cap:GADG[k].cap,stack:GADG[k].once?0:1,desc:GADG[k].desc});
+/* où les trouver */
+{const add=(id,its)=>{if(SHOPX[id])for(const i of its)if(!SHOPX[id].items.includes(i))SHOPX[id].items.push(i)};
+  add('kabuki_marche',['crochet','cagoule','repkit','energie']);add('pac_marche',['crochet','cagoule','fplaque','scanner','fumi']);add('jap_marche',['energie','repkit']);
+  add('dog_marche',['scanner','fplaque','fumi','cagoule','fauxid','crochet']);add('dog_armes',['fumi','scanner','cagoule']);add('kabuki_armes',['fumi']);
+  add('lchina_konbini',['energie']);add('santo_super',['energie','repkit']);
+  BQT['SUPÉRETTE'].items.push('energie','repkit');BQT['TABAC'].items.push('energie');BQT['CAFÉ'].items.push('energie');BQT['ARMURERIE'].items.push('fumi');}
+{const _so=stockOf;stockOf=function(id){const st=_so(id);try{const X=SHOPX[id];if(st&&X&&!st.v3){st.v3=1;for(const it of X.items)if(st.q[it]==null){const I=IT[it];st.q[it]=Math.round((I.cap||3)*(.5+R()*.5))}}}catch(e){}return st}}
+
+/* ---------- le marché ---------- */
+const MEVT=[
+  {cat:'Munitions',mul:1.45,txt:`Les douanes ont saisi une cargaison de munitions au port. Les armureries augmentent leurs prix.`},
+  {cat:'Nourriture',mul:.8,txt:`Guerre des prix entre supermarchés : la nourriture est moins chère ces jours-ci.`},
+  {cat:'Soins',mul:1.35,txt:`Une épidémie de grippe frappe la ville : les pharmacies sont prises d'assaut.`},
+  {items:['eau','nicola','energie','biere'],mul:1.3,txt:`Vague de chaleur : les boissons fraîches partent en quelques heures.`},
+  {cat:'Armes',mul:1.3,gang:1,txt:`Tensions entre gangs à {d} : les armes s'arrachent dans le quartier.`},
+  {cat:'Armes',mul:.82,txt:`Un grossiste écoule son stock : promotions sur les armes légales.`},
+  {items:['repkit','fplaque','crochet'],mul:1.3,txt:`Vague de vols de voitures : outils et plaques très demandés au marché noir.`},
+  {cat:'Protection',mul:1.25,txt:`Après les fusillades de la semaine, tout le monde veut un gilet pare-balles.`},
+  {cat:'Soins',mul:.85,txt:`Une ONG distribue des trousses de soins : les pharmacies baissent leurs prix.`},
+  {items:['cafe','energie'],mul:1.35,txt:`Semaine des examens à l'université : rupture de café et de boissons énergisantes.`},
+  {cat:'Outils',mul:.8,txt:`Une cargaison « tombée du camion » inonde le marché noir : gadgets bradés.`}];
+function mkt(){S.mkt=S.mkt||{idx:{},ev:[]};return S.mkt}
+function mkIdx(it){return mkt().idx[it]||1}
+function mkEv(it,d){const I=IT[it];let m=1;for(const e of mkt().ev){if(e.until<dayN())continue;if(e.d&&e.d!==d)continue;if((e.cat&&I&&I.k===e.cat)||(e.items&&e.items.includes(it)))m*=e.mul}return m}
+function mkF(it,d){return mkIdx(it)*mkEv(it,d)}
+function mkBump(it,k){const M=mkt();M.idx[it]=clamp((M.idx[it]||1)*k,.6,2.2)}
+function mkW(it){const I=IT[it]||{};return I.p>=500?1.5:I.stack?.45:1}
+priceOf=function(id,it,sell){const X=SHOPX[id]||{mul:1};const I=IT[it];if(!I)return 1;const L=loc(id);const st=stockOf(id);const q=st?st.q[it]||0:0;const cap=I.cap||3;
+  let m=X.mul*(DMUL[L.d]||1)*mkF(it,L.d);
+  if(!sell)m*=1+Math.max(0,1-q/cap)*.4;else m*=clamp(1.25-q/cap*.35,.75,1.2);
+  if(['Armes','Munitions','Protection'].includes(I.k)){const clash=S.events.filter(e=>e.d===L.d&&e.kind==='clash'&&dayN()-e.day<=3).length;m*=1+clash*.08;const D=S.dist[L.d];if(D)m*=1+clamp((D.crime-50)/400,-.08,.12)}
+  const disc=1-(P().sk.commerce||0)*.04;const pr=I.p*m*(sell?.42:disc);return Math.max(1,Math.round(pr/(pr>100?10:1))*(pr>100?10:1))};
+/* l'offre suit la demande : on recommande plus ce qui se vend */
+{const _rs=restock;restock=function(id){_rs(id);try{const X=SHOPX[id],st=S.stock[id],L=S.locs[id];if(!X||!st||!L)return;for(const it of X.items){const I=IT[it];if(!I||!st.q[it])continue;const cap=I.cap||3;st.q[it]=Math.max(1,Math.min(Math.round(cap*1.5),Math.round(st.q[it]*clamp(mkF(it,L.d),.6,1.5))))}}catch(e){}}}
+/* chaque jour : les clients achètent, la demande retombe doucement, des événements arrivent */
+function mkDaily(){const M=mkt();const day=dayN();
+  for(const id in SHOPX){const L=S.locs[id];if(!L||L.closed)continue;const st=stockOf(id);if(!st)continue;for(const it of SHOPX[id].items){const I=IT[it];if(!I||!st.q[it])continue;const sold=Math.floor(R()*(I.cap||3)*.3*mkF(it,L.d));st.q[it]=Math.max(0,st.q[it]-sold)}}
+  for(const it in M.idx){M.idx[it]=1+(M.idx[it]-1)*.8+(R()-.5)*.04;if(Math.abs(M.idx[it]-1)<.01)delete M.idx[it]}
+  M.ev=M.ev.filter(e=>e.until>=day);
+  if(M.ev.length<2&&R()<.4){const T=pick(MEVT);if(!M.ev.some(e=>e.txt0===T.txt)){const e=Object.assign({},T,{txt0:T.txt,until:day+ri(2,5)});
+      if(T.gang){const ds=Object.keys(S.dist).filter(d=>S.dist[d].crime>=45);if(!ds.length)return;e.d=pick(ds);e.txt=T.txt.replace('{d}',S.dist[e.d].name)}
+      M.ev.push(e);sms(`Canal 6 · Éco`,e.txt)}}}
+{const _dM=daily;daily=function(){_dM();try{mkDaily()}catch(e){console.error(e)}}}
+/* la ville réagit : grosse fusillade avec la police → gilets et munitions demandés */
+{let lastHi=0;const _wsS=wsSync;wsSync=function(){_wsS();try{if(WS.st>=4&&lastHi<4){for(const it of['kevlar','gilet','plaque','mun_p','mun_f','mun_r','bandage','trauma'])mkBump(it,1.08)}lastHi=WS.st}catch(e){}}}
+/* acheter fait monter, revendre fait baisser */
+{const _by=buy;buy=function(L,it,n,pr){const q0=P().inv[it]||0;_by(L,it,n,pr);try{if((P().inv[it]||0)>q0)mkBump(it,1+.05*n*mkW(it))}catch(e){}}}
+function mkTrend(it,d){const f=mkF(it,d);if(f>=1.08)return` <span style="color:#ff6a6a">▲${Math.round((f-1)*100)} %</span>`;if(f<=.92)return` <span style="color:#2ee68a">▼${Math.round((1-f)*100)} %</span>`;return''}
+function mkTrendTxt(it,d){const f=mkF(it,d);return f>=1.08?` ▲${Math.round((f-1)*100)} %`:f<=.92?` ▼${Math.round((1-f)*100)} %`:''}
+{const _sc=shopChoices;shopChoices=function(out,L){const p=P();const X=SHOPX[L.id];
+  if(X&&!L.closed&&p.mask){addC(out,'Commerce',`Le gérant refuse de servir quelqu'un de cagoulé`,()=>{},{lk:true,why:`enlève ta cagoule (Actions › Équipement)`});return}
+  const n0=out.length;_sc(out,L);try{if(!X)return;for(let i=n0;i<out.length;i++){const c=out[i];
+    if(c.cat==='Vendre'){const k=Object.keys(IT).find(k=>c.label===`Revendre : ${IT[k].n} (${priceOf(L.id,k,true)} $)`);if(k){const f=c.fn;c.fn=function(){f();mkBump(k,1-.05*mkW(k))};c.label+=mkTrendTxt(k,L.d)}continue}
+    for(const it of X.items){const I=IT[it];if(!I||c.cat!==I.k)continue;const lbl=I.pack?`${I.n} ×${I.pack}`:I.n;if(c.label.indexOf(lbl+' : ')!==0)continue;
+      c.label=c.label.replace(/ \$ /,' $'+mkTrendTxt(it,L.d)+' ');if(!c.rq&&I.desc)c.rq=I.desc;break}}}catch(e){console.error(e)}}}
+
+/* ---------- effets des objets ---------- */
+{const _pp=playerPal;playerPal=function(){const q=_pp();try{if(S.p.mask){q.bala='#16161a';q.hs='bald';q.cap=null;q.glasses=null}}catch(e){}return q}}
+{const _dcB=drawChar;drawChar=function(q,dir,fr){const c=_dcB(q,dir,fr);if(!q||!q.bala)return c;try{const x=c.getContext('2d');const P=typeof fr==='object'?fr:poseOf('walk',[0,2,6][fr]||0);const oy=P.by||0;
+  const C=hx(q.bala),Cl=mul(C,1.6);const B=(a,b,w,h,col)=>{x.fillStyle=col||C;x.fillRect(a,b+oy,w,h)};
+  if(dir==='side'){B(11,3,11,1);B(10,4,13,6);B(10,12,13,6);B(10,10,6,2);B(10,4,1,14,Cl)}
+  else if(dir==='up'){B(10,3,12,1);B(9,4,14,14);B(9,4,1,14,Cl)}
+  else{B(10,3,12,1);B(9,4,14,6);B(9,13,14,5);B(9,10,2,3);B(21,10,2,3);B(9,4,1,14,Cl);B(10,13,12,1,Cl)}}catch(e){}return c}}
+function maskRefresh(){try{TEXC.delete(PLAYER3);if(T3.player){T3.player.userData.tex=texFor(PLAYER3);animChar(T3.player,false)}}catch(e){}}
+{const _ts=test;test=function(st,sk,dv,mods=[],quiet){const p=P();let used=false;if(sk==='larcin'&&p.inv.crochet){mods=[...mods,[`Outils de crochetage`,3]];used=true}
+  const r=_ts(st,sk,dv,mods,quiet);if(used&&R()<.15){useItem('crochet');try{log(`Un de tes crochets casse net.`,'dim')}catch(e){}}return r}}
+/* cagoule : les crimes comptent moins, et le portrait-robot reste flou */
+{const _wa=wsAdd;wsAdd=function(v){const p=P();if(v>0&&p.mask){v*=.6;p.mc=(p.mc||0)+v}else if(v>0)p.uc=(p.uc||0)+v;return _wa(v)}}
+{const _wt=wsTick;wsTick=function(dt){const p=P();const b=WS.pts;const u=WS.unseen;_wt(dt);if(WS.pts>b&&WS.st>=0){const inc=WS.pts-b;if(p.mask){WS.pts=b+inc*.6;p.mc=(p.mc||0)+inc*.6;wsSync()}else p.uc=(p.uc||0)+inc}
+  if(WS.st>0&&WS.unseen>u&&p.inv.scanner)WS.unseen+=(WS.unseen-u)*.5;if(WS.smokeT>0)WS.smokeT-=dt}}
+{const _cpT=copsTick;copsTick=function(dt){const r=_cpT(dt);if(WS.smokeT>0)WS.seen=false;return r}}
+{const _wd=wantedDaily;wantedDaily=function(){const p=P();const had=!!S.poster;const r=_wd();if(!had&&S.poster&&(p.mc||0)>(p.uc||0)*1.5){S.poster.face=-1;T3.turfDirty=true;log(`Le portrait-robot montre… une silhouette cagoulée. Bonne chance aux témoins.`,'good')}if(!S.poster){p.mc=0;p.uc=0}return r}}
+/* faux papiers : le casier disparaît le temps d'un entretien */
+{const _hi=hire;hire=function(k,L,boss){const p=P();const J=LJOB[k];if(!p.inv.fauxid||recPts()<=J.rec)return _hi(k,L,boss);const _rp=recPts;recPts=()=>0;try{_hi(k,L,boss)}finally{recPts=_rp}
+  if(p.job&&p.job.k===k){useItem('fauxid');log(`Tes faux papiers passent sans un sourcil levé. Casier vierge, nouvelle vie.`,'good')}}}
+{const _eq=equipChoices;equipChoices=function(out){_eq(out);const p=P();
+  if(p.inv.repkit&&p.car){const M=CARM[p.car.m]||CARM.sedan;const hp=T3.carMesh?T3.carMesh.userData.hp:p.car.hp;const near=!T3.carMesh||T3.drive||Math.hypot(T3.carMesh.position.x-T3.player.position.x,T3.carMesh.position.z-T3.player.position.z)<6;
+    if(hp<M.hp)addC(out,'Équipement',`Réparer ta ${M.n} avec un kit (${Math.round(hp/M.hp*100)} % → ${Math.min(100,Math.round(hp/M.hp*100+45))} %)`,()=>{useItem('repkit');pass(20);const nh=Math.min(M.hp,hp+M.hp*.45);p.car.hp=nh;if(T3.carMesh){T3.carMesh.userData.hp=nh;T3.carMesh.userData.hpMax=T3.carMesh.userData.hpMax||M.hp}log(`Clé à molette, colliers, ruban adhésif. Ta ${M.n} repart.`,'good')},{lk:!near,why:`approche-toi de ta voiture`,rq:GADG.repkit.desc})}
+  if(p.inv.cagoule)addC(out,'Équipement',p.mask?`Retirer la cagoule`:`Enfiler la cagoule`,()=>{p.mask=!p.mask;maskRefresh();log(p.mask?`Tu rabats la cagoule sur ton visage.`:`Tu retires ta cagoule et tu la fourres dans ta poche.`,'dim')},{rq:p.mask?`les commerçants refusent de te servir`:GADG.cagoule.desc});
+  if(p.inv.fumi&&T3.world3&&WS.st>0)addC(out,'Équipement',`Lancer un fumigène`,()=>{useItem('fumi');WS.smokeT=8;WS.seen=false;WS.unseen=Math.max(WS.unseen,WEVADE[WS.st]*.35);const pl=T3.player.position;for(let i=0;i<14;i++){const a=i/14*6.283,r=rnd(.5,3.5);try{smokeAt(pl.x+Math.cos(a)*r,pl.z+Math.sin(a)*r,0x9a9aa2)}catch(e){}}try{sfx('crash')}catch(e){}log(`Un nuage gris t'avale. Les flics ne voient plus rien.`,'good')},{rq:GADG.fumi.desc});
+  if(p.inv.fplaque&&p.car&&!p.car.legal&&!p.car.fake&&!p.car.company){const M=CARM[p.car.m]||CARM.sedan;addC(out,'Équipement',`Poser de fausses plaques sur la ${M.n}`,()=>{useItem('fplaque');pass(15);p.car.fake=true;log(`Deux vis, deux plaques. Sur le papier, cette ${M.n} n'a jamais été volée.`,'good')},{rq:`moins de charges si tu es arrêté, garage autorisé`})}
+  if(p.inv.scanner)addC(out,'Équipement',`Scanner police : ${WS.st?`${T3.cops.length} agent${T3.cops.length>1?'s':''} et ${GT.pcars.filter(c=>!c.leave).length} voiture${GT.pcars.length>1?'s':''} sur ta trace`:`fréquences calmes, personne ne te cherche`}`,()=>{},{lk:true,why:'',rq:GADG.scanner.desc})}}
+
+/* ---------- le marché dans le téléphone ---------- */
+{const _rtM=renderTel;renderTel=function(){_rtM();try{const M=mkt();const day=dayN();let h=`<h3>Marché</h3>`;const evs=M.ev.filter(e=>e.until>=day);
+  h+=evs.length?evs.map(e=>`<div class="card"><span class="meta">jusqu'au jour ${e.until}${e.d?` · ${esc(S.dist[e.d].name)}`:''}</span><div>${esc(e.txt)}</div></div>`).join(''):`<div class="meta">Pas d'événement en ce moment.</div>`;
+  const mv=Object.keys(IT).map(it=>[it,mkF(it,null)]).filter(([it,f])=>Math.abs(f-1)>=.06).sort((a,b)=>Math.abs(b[1]-1)-Math.abs(a[1]-1)).slice(0,8);
+  if(mv.length)h+=mv.map(([it,f])=>`<div class="kv"><span>${esc(IT[it].n)}</span><span style="color:${f>1?'#ff6a6a':'#2ee68a'}">${f>1?'▲':'▼'} ${Math.round(Math.abs(f-1)*100)} %</span></div>`).join('');
+  h+=`<div class="meta">Acheter fait monter un prix, revendre le fait baisser. Les rayons se vident plus vite quand un produit est demandé.</div>`;
+  const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
