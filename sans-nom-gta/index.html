@@ -4226,6 +4226,7 @@ drawChar=function(q,dir,fr){
   const B=(x,y,w,h,c)=>rc(x,y+oy,w,h,c),Bp=(x,y,c)=>put(x,y+oy,c);
   const Hr=(x,y,w,h,c)=>rc(x+hxo,y+oy,w,h,c),Hp=(x,y,c)=>put(x+hxo,y+oy,c);
   /* membre incliné : de (x0,y0) sur len lignes, décalé de dx en bas */
+  const hl=(x0,y0,len,dy,w,c)=>{for(let i=0;i<len;i++){const yo=Math.round(dy*i/Math.max(1,len-1));rc(x0+i,y0+yo+oy,1,w,c)}};
   const limb=(x0,y0,len,dx,w,c,cl)=>{for(let i=0;i<len;i++){const xo=Math.round(dx*i/Math.max(1,len-1));rc(x0+xo,y0+i,w,1,c);if(cl)put(x0+xo,y0+i,cl)}};
   const J=hx(q.jacket),Jl=mul(J,1.28),Jd=mul(J,.62),Jx=mul(J,.42),Sk=hx(q.skin),Skl=mul(Sk,1.1),Skd=mul(Sk,.74),Pn=hx(q.pants),Pl=mul(Pn,1.25),Pd=mul(Pn,.66),Sh=hx(q.shoes||'#111111'),Shl=mul(Sh,1.8),Hc=hx(q.hair),Hl=mul(Hc,1.3),Hd=mul(Hc,.65),St=hx(q.shirt);
   const tl=q.coat?20:13,hip=33+oy;
@@ -4239,7 +4240,9 @@ drawChar=function(q,dir,fr){
   /* bras arrière (vue de profil : passe derrière le torse) */
   const AA=run?3.4:2.3,alen=run?9:11;
   const SL=L=>q.sleeve==='none'?0:q.sleeve==='short'?Math.round(L*.4):L;
-  if(side){const n=-P.arm*AA,sl=SL(alen);limb(15,20+oy,alen,n,4,Skd);if(sl)limb(15,20+oy,sl,n*(sl-1)/Math.max(1,alen-1),4,Jx);B(15+Math.round(n),20+alen,4,3,Skd)}
+  const AIM=q.aim,slv=q.sleeve!=='none';
+  if(side&&AIM){if(AIM==='gun'){hl(15,21,10,2,4,slv?Jx:Skd);B(24,23,3,3,Skd)}else{hl(15,21,6,3,4,slv?Jx:Skd);B(20,24,3,3,Skd)}}
+  else if(side){const n=-P.arm*AA,sl=SL(alen);limb(15,20+oy,alen,n,4,Skd);if(sl)limb(15,20+oy,sl,n*(sl-1)/Math.max(1,alen-1),4,Jx);B(15+Math.round(n),20+alen,4,3,Skd)}
   /* torse */
   if(side){B(11,19,11,tl,J);B(11,19,3,tl,Jl);B(19,19,3,tl,Jd);B(11,19+tl-1,11,1,Jx)}
   else{B(8,20,16,tl,J);B(9,19,14,1,J);B(8,20,3,tl,Jl);B(21,20,3,tl,Jd);B(8,20+tl-1,16,1,Jx);
@@ -4250,7 +4253,12 @@ drawChar=function(q,dir,fr){
     if(q.pat==='stripes'){for(let y=21;y<y1;y+=3)B(x0,y,w0,1,pc)}else if(q.pat==='plaid'){for(let y=21;y<y1;y+=4)B(x0,y,w0,1,pc);for(let x=x0+1;x<x0+w0;x+=4)B(x,20,1,tl-1,mul(pc,.85))}
     else if(q.pat==='band')B(x0,23,w0,3,pc);else if(q.pat==='logo'&&!up)B(side?16:18,23,3,3,pc);else if(q.pat==='flowers'){const r=seedR(q.jacket+q.patc);for(let k=0;k<16;k++)Bp(x0+Math.floor(r()*w0),20+Math.floor(r()*(tl-1)),k%3?pc:'#ffe86a')}}
   /* bras avant */
-  if(side){const n=P.arm*AA,sl=SL(alen);limb(14,20+oy,alen,n,4,Sk);if(sl)limb(14,20+oy,sl,n*(sl-1)/Math.max(1,alen-1),4,Jd,J);B(14+Math.round(n),20+alen,4,3,Sk);B(17+Math.round(n),20+alen,1,3,Skd);if(q.tattoo)B(14+Math.round(n*.55),26,4,2,q.tattoo)}
+  if(AIM){const Sc=slv?Jd:Sk,Sl=slv?Jl:Skl;
+    if(side){if(AIM==='gun'){hl(13,21,10,2,4,Sc);hl(13,21,10,2,1,slv?J:Sk);B(22,23,4,4,Sk);B(25,24,1,2,Skd)}else{hl(13,21,7,3,4,Sc);hl(13,21,7,3,1,slv?J:Sk);B(19,23,4,4,Sk)}}
+    else if(down){B(4,21,4,5,Sl);B(24,21,4,5,Sc);hl(6,25,8,3,3,Sl);hl(18,28,8,-3,3,Sc);B(13,27,3,3,Sk);B(16,27,3,3,Skd);
+      if(AIM==='gun'){B(14,24,4,4,'#2a2e38');B(14,24,4,1,'#5a6070');B(15,25,2,2,'#0d0f14')}}
+    else{B(4,21,4,6,Sl);hl(6,26,7,1,3,Sl);B(24,21,4,4,Sc);B(25,17,3,5,Sc);B(25,15,3,3,Skd)}}
+  else if(side){const n=P.arm*AA,sl=SL(alen);limb(14,20+oy,alen,n,4,Sk);if(sl)limb(14,20+oy,sl,n*(sl-1)/Math.max(1,alen-1),4,Jd,J);B(14+Math.round(n),20+alen,4,3,Sk);B(17+Math.round(n),20+alen,1,3,Skd);if(q.tattoo)B(14+Math.round(n*.55),26,4,2,q.tattoo)}
   else{const a1=Math.round(Math.max(0,P.arm)*AA*1.15),a2=Math.round(Math.max(0,-P.arm)*AA*1.15),L1=alen-(run?0:a1>1?1:0),L2=alen-(run?0:a2>1?1:0);
     {const s1=SL(L1),s2=SL(L2);B(4,21+a1,4,L1,Sk);B(24,21+a2,4,L2,Skd);if(s1){B(4,21+a1,4,s1,Jl);B(4,21+a1,1,s1,mul(J,1.45))}if(s2){B(24,21+a2,4,s2,Jd);B(27,21+a2,1,s2,Jx)}}B(4,21+a1+L1,4,3,Sk);B(24,21+a2+L2,4,3,Skd);
     if(q.tattoo){B(4,26+a1,4,2,q.tattoo);B(24,27+a2,4,2,q.tattoo)}}
@@ -7009,11 +7017,14 @@ function wspFor(g){let s=g.userData.wsp;if(!s){const mat=new THREE.SpriteMateria
 const _wv=new THREE.Vector3(),_wc=new THREE.Vector3();
 function wspPlace(g,w,mods,anim,t,isPlayer){const s=wspFor(g);const ic=whIcon(w,mods);const fl=g.userData.wfl;if(!ic||!g.visible){s.visible=false;fl.visible=false;return}
   const u=g.userData;const top=T3.view==='top';const dir=top?(u.dir||'down'):(u.vdir||u.dir||'down');const flip=top?!!u.flip:!!(u.vflip??u.flip);
-  const wS=.0644,hS=.0625;let hx=0,hy=16*hS,rot=0,back=false,mir=false;
-  if(dir==='side'){hx=(flip?-1:1)*.06;mir=flip}else if(dir==='down'){hx=-8*wS;rot=-1.25;mir=false}else{hx=8.5*wS;rot=1.3;mir=false}
-  const melee=ic.fam==='long'||ic.fam==='knife'||ic.fam==='throwknife';if(melee&&dir==='side')rot=.35;if(melee&&dir!=='side')rot=.25;
+  const wS=.0644,hS=.0625;let hx=0,hy=16*hS,rot=0,back=false,mir=false,hide=false;
+  const melee=ic.fam==='long'||ic.fam==='knife'||ic.fam==='throwknife'||ic.fam==='nade';
+  if(dir==='side'){mir=flip;if(melee){hx=(flip?-1:1)*5*wS;hy=23*hS}else{hx=(flip?-1:1)*8*wS;hy=23*hS}}
+  else if(dir==='down'){if(melee){hx=0;hy=20*hS}else hide=true}
+  else{const big=['rifle','sniper','pump','double','launcher','smg'].includes(ic.fam);hx=(big?13:10)*wS;hy=(big?30:33)*hS;rot=melee?0:Math.PI/2-(big?.5:.15)}
   /* animations : recul au tir, coup en arc, lancer */
-  let fx=0;if(anim==='fire'){if(melee){const a=kf(t,[[0,0],[.1,.9],[.3,-1.6],[.5,0]]);rot+=dir==='side'?-a*-1:a*.6;rot=dir==='side'?.35-a:rot}else if(ic.fam==='nade'){if(t>.5&&t<.85)s.visible=false;rot+=kf(t,[[0,0],[.3,1.2],[.5,-1],[.6,0]])}else{rot+=kf(t,[[0,0],[.04,.35],[.25,0]]);fx=kf(t,[[0,1],[.06,.4],[.09,0]])}}
+  if(hide){s.visible=false;fl.visible=false;return}
+  let fx=0;if(anim==='fire'){if(melee){const a=kf(t,[[0,0],[.1,.9],[.3,-1.6],[.5,0]]);rot=rot-a*(dir==='side'?1:.6)}else if(ic.fam==='nade'){if(t>.5&&t<.85)s.visible=false;rot+=kf(t,[[0,0],[.3,1.2],[.5,-1],[.6,0]])}else{rot+=kf(t,[[0,0],[.04,.35],[.25,0]]);fx=kf(t,[[0,1],[.06,.4],[.09,0]])}}
   else if(anim==='reload')rot+=.7*Math.sin(Math.min(1,t/1.6)*Math.PI);
   const rr=mir?-rot:rot;s.material.map=mir?ic.l:ic.r;s.material.rotation=rr;s.center.set(mir?1-ic.ax:ic.ax,ic.ay);s.scale.set(ic.w*wS,ic.h*hS,1);
   if(!(anim==='fire'&&ic.fam==='nade'&&t>.5&&t<.85))s.visible=true;
@@ -7023,13 +7034,18 @@ function wspPlace(g,w,mods,anim,t,isPlayer){const s=wspFor(g);const ic=whIcon(w,
   /* éclair au bout du canon */
   fl.visible=fx>.05&&!!ic.mz&&!back;if(fl.visible){const mx=((mir?1-ic.mz.x:ic.mz.x)-(mir?1-ic.ax:ic.ax))*ic.w*wS,my=(ic.mz.y-ic.ay)*ic.h*hS;const c=Math.cos(rr),sn=Math.sin(rr);
     fl.position.set(hx+mx*c-my*sn,hy+mx*sn+my*c,s.position.z+.01);fl.scale.setScalar(.7*fx);fl.renderOrder=12;fl.material.map=AR.flash&&AR.flash.material.map}}
+function aimClass(w){const f=FAMILY[w];if(!f||f==='fists')return null;return(f==='long'||f==='knife'||f==='throwknife'||f==='nade')?'melee':'gun'}
+{const _tfA=texFor;texFor=function(n){const t=_tfA(n);const ac=n===PLAYER3?WH_AIM.p:n&&n.__aim;if(!ac||!t||!t.q)return t;t.aimS=t.aimS||{};let v=t.aimS[ac];if(!v){v=mkSet(Object.assign({},t.q,{aim:ac}),t.key+'|aim:'+ac);t.aimS[ac]=v}return v}}
+const WH_AIM={p:null};
+function aimSet(g,n,ac){if(n===PLAYER3){if(WH_AIM.p===ac)return;WH_AIM.p=ac}else{if(n.__aim===ac)return;n.__aim=ac}try{g.userData.tex=texFor(n)}catch(e){}}
 function wspHide(g){if(g&&g.userData.wsp){g.userData.wsp.visible=false;g.userData.wfl.visible=false}}
 function wspTick(){if(!S||!T3.world||!T3.player)return;
   const pl=T3.player;const w=hasW(T3.weapon)?T3.weapon:'poings';
-  if(T3.view==='fps'||T3.drive||T3.ride||!pl.visible||w==='poings'||TAB!=='scene')wspHide(pl);else{const an=VM.anim&&VM.w===w?VM.anim:null;wspPlace(pl,w,wm(w),an,VM.t||0,true)}
+  const off=T3.view==='fps'||T3.drive||T3.ride||!pl.visible||w==='poings'||TAB!=='scene';aimSet(pl,PLAYER3,off?null:aimClass(w));
+  if(off)wspHide(pl);else{const an=VM.anim&&VM.w===w?VM.anim:null;wspPlace(pl,w,wm(w),an,VM.t||0,true)}
   /* adversaires armés et policiers */
   const F=S.fight;for(const [n,c] of T3.chars){const g=c.g;if(!g)continue;const hostile=F&&F.en.includes(n.id);const cop=n.fac==='ncpd'||n.role==='flic';const arme=cop?'flingue':n.arme;const ww=WHNPC[arme];
-    if(!ww||!(hostile||cop)||c.ko||!n.alive)wspHide(g);else wspPlace(g,ww,{},null,0,false)}}
+    if(!ww||!(hostile||cop)||c.ko||!n.alive){wspHide(g);aimSet(g,n,null)}else{aimSet(g,n,aimClass(ww));wspPlace(g,ww,{},null,0,false)}}}
 {const _lpWS=loop3;loop3=function(){_lpWS();try{if(!GT.pause)wspTick()}catch(e){console.error(e)}}}
 /* départ : 9 mm avec silencieux et viseur holographique, chargeur plein et munitions */
 function vmStarter(){if(!S||!S.p)return;const p=P();
