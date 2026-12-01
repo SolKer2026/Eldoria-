@@ -8124,15 +8124,15 @@ function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au
   const dmax=(P.moto?.5:.55)/(1+Math.pow(au/11,2));const d=-i.str*dmax;                         /* braquage (gauche positif) */
   /* charges sur les essieux, avec transfert longitudinal */
   const ax=s.ax||0;let Nf=g*P.b/P.L-ax*P.h/P.L,Nr=g*P.a/P.L+ax*P.h/P.L;Nf=Math.max(.15*g,Nf);Nr=Math.max(.15*g,Nr);
-  let Dyf=mu*Nf,Dyr=mu*Nr*P.rg*(i.hand?.3:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
+  let Dyf=mu*Nf,Dyr=mu*Nr*P.rg*(i.hand?.36:1);const kx=1.6;let Dxf=mu*Nf*kx,Dxr=mu*Nr*kx;
   /* forces longitudinales */
   let Fxf=0,Fxr=0;
-  if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf:Dxr)*(P.sporty?1.12:.8);F=Math.min(F,cap);
+  if(i.thr&&u>-.5){let F=P.acc*i.thr*Math.max(.05,1-Math.pow(Math.max(0,u)/P.vmax,2));const cap=(P.drive==='A'?Dxf+Dxr:P.drive==='F'?Dxf:Dxr)*(P.sporty?.8:.7);F=Math.min(F,cap);
     if(P.drive==='A'){Fxf=F*.45;Fxr=F*.55}else if(P.drive==='F')Fxf=F;else Fxr=F}
   if(i.thr&&u<=-.5){const B=Math.min(13,(Dxf+Dxr)*.9);Fxf+=B*.6;Fxr+=B*.4}
   if(i.brk&&u>.5){const B=Math.min(9.5*mu,(Dxf+Dxr)*.72);Fxf-=B*.68;Fxr-=B*.32}
   if(i.brk&&u<=.5&&u>-7){Fxf-=P.acc*.4*(P.drive==='R'?0:.5);Fxr-=P.acc*.4*(P.drive==='R'?1:.5)}
-  if(i.hand&&au>.3)Fxr-=Math.sign(u)*Dxr*.55;
+  if(i.hand&&au>.3)Fxr-=Math.sign(u)*Dxr*.3;
   /* ellipse d'adhérence : l'effort longitudinal mange l'adhérence latérale */
   const ell=(Fx,Dx,Dy)=>Dy*Math.sqrt(Math.max(.04,1-Math.pow(Math.min(1,Math.abs(Fx)/Dx),2)));
   const spinR=Math.abs(Fxr)>Dxr*.98,spinF=Math.abs(Fxf)>Dxf*.98;Fxf=clamp(Fxf,-Dxf,Dxf);Fxr=clamp(Fxr,-Dxr,Dxr);
@@ -8148,7 +8148,7 @@ function tireStep(s,i,P,h){const g=9.81,mu=P.mu;const u=s.u,v=s.v,w=s.w;const au
   const Fx=Fxr+Fxf*cd-Fyf*sd-drag,Fy=Fyr+Fxf*sd+Fyf*cd,Mz=P.a*(Fxf*sd+Fyf*cd)-P.b*Fyr;
   let nu=u+(Fx+v*w)*h,nv=v+(Fy-u*w)*h,nw=w+Mz/(P.kI*P.a*P.b)*h;
   /* aide à la stabilité : ramène doucement le lacet vers ce que demande le volant, sauf si on provoque la glisse */
-  {const wt=clamp(u/P.L*Math.tan(d),-mu*g/Math.max(3,au),mu*g/Math.max(3,au));let esc=P.sporty?1.1:2.6;if(i.hand)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=.35;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
+  {const wt=clamp(u/P.L*Math.tan(d),-mu*g/Math.max(3,au),mu*g/Math.max(3,au));let esc=P.sporty?1.1:2.6;if(i.hand)esc=0;else if(i.thr>.5&&P.drive!=='F'&&P.sporty)esc=1.3;else if(i.brk)esc*=1.6;nw+=(wt-nw)*Math.min(1,esc*h)}
   /* à basse vitesse : roulement sans glisse (pas de toupie à l'arrêt) */
   const k=clamp((au-1.2)/2.8,0,1);const wk=nu/P.L*Math.tan(d);nw=wk+(nw-wk)*k;nv=nv*(k+(1-k)*Math.max(0,1-9*h));
   if(Math.abs(nu)<.05&&!i.thr&&!i.brk)nu=0;
@@ -8199,6 +8199,8 @@ function squealTick(){const on=!!(S&&SND.on&&SND.ac&&SND.nb&&T3.drive&&!GT.pause
   const k=T3.slipFx||0;GT.sqG.gain.setTargetAtTime(k*.09,ac.currentTime,.05);GT.sqF.frequency.setTargetAtTime(1200+k*900,ac.currentTime,.1)}
 {const _lpS=loop3;loop3=function(){_lpS();try{squealTick()}catch(e){}}}
 
+/* monter dans un véhicule : il démarre immobile (pas d'élan ni de rotation hérités de la voiture précédente) */
+{const _ec=enterCar;enterCar=function(){T3.cvx=T3.cvz=0;T3.yawW=0;T3.tireAx=0;T3.steer=0;T3.pitchB=0;T3.tilt=0;T3.cspd=0;const r=_ec.apply(this,arguments);T3.cvx=T3.cvz=0;T3.yawW=0;return r}}
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
