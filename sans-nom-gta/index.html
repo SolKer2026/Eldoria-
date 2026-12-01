@@ -5826,7 +5826,7 @@ function gseg(k,vals){return`<div class="seg">${vals.map(([v,l])=>`<button class
 function renderPause(){let e=document.getElementById('pause');if(!e){e=document.createElement('div');e.id='pause';document.body.appendChild(e)}
   const tabs=`<div class="ptabs"><button class="${PTAB==='main'?'on':''}" data-pt="main">Jeu</button><button class="${PTAB==='gfx'?'on':''}" data-pt="gfx">Réglages</button><button class="${PTAB==='keys'?'on':''}" data-pt="keys">Commandes</button></div>`;
   let body='';
-  if(PTAB==='main')body=`<div class="pmain"><button class="pbtn" data-pa="resume">▶  Reprendre</button><button class="pbtn" data-pa="save">💾  Sauvegarder maintenant</button><button class="pbtn" data-pa="map">🗺  Carte de la ville</button><button class="pbtn" data-pt="gfx">⚙  Graphismes et réglages</button><button class="pbtn" data-pt="keys">⌨  Commandes</button></div>
+  if(PTAB==='main')body=`<div class="pmain"><button class="pbtn" data-pa="resume">▶  Reprendre</button><button class="pbtn" data-pa="save">💾  Sauvegarder maintenant</button><button class="pbtn" data-pa="map">🗺  Carte de la ville</button><button class="pbtn" data-pt="gfx">⚙  Graphismes et réglages</button><button class="pbtn" data-pt="keys">⌨  Commandes</button><button class="pbtn" data-parsenal="1">🔫  Arsenal complet : recevoir toutes les armes</button></div>
     <p style="color:#8a93a8;font-size:12px;margin-top:14px">${esc(P().name)} · Jour ${dayN()} · ${P().eddies} $ · réputation ${P().rep}</p>`;
   else if(PTAB==='gfx')body=`<div class="prow"><span>Qualité graphique</span>${gseg('gq',[['bas','Bas'],['moyen','Moyen'],['haut','Élevé']])}</div>
     <div class="prow"><span>Bloom néon et étalonnage</span>${gseg('pp',[[true,'Oui'],[false,'Non']])}</div>
@@ -6914,6 +6914,14 @@ function vmTick(){const now=performance.now();const dt=Math.min(.1,(now-VMLAST)/
   const mv=Math.min(1,(T3.walkV||0)/4.5)*(VM.anim?0:1);const sp=GT.sprint?1.6:1;const bx_=Math.sin((T3.bob||0)*.95)*5*s/4*mv*sp,by_=Math.abs(Math.cos((T3.bob||0)*.95))*4*s/4*mv*sp;
   c.style.transform=`translate(${bx_.toFixed(1)}px,${by_.toFixed(1)}px)`;
   try{arRender(w,VM.anim&&VM.w===w?VM.anim:'idle',VM.t)}catch(e){console.error(e);AR.fail=true;AR.ok=false;c.style.display='none'}}
+/* arsenal complet (menu pause) : toutes les armes du jeu, munitions pleines, permis de port d'arme */
+function giveArsenal(){const p=P();let n=0;
+  for(const w of Object.keys(WEAP)){if(w==='poings')continue;const it=(typeof IT!=='undefined'&&IT[w])||{};const W=WEAP[w];
+    if(W.stack||W.gren){const c=it.cap||(w==='lancer'?20:8);if((p.inv[w]||0)<c)p.inv[w]=c}else if(!p.inv[w])p.inv[w]=1;n++}
+  p.inv.mun_p=Math.max(p.inv.mun_p||0,300);p.inv.mun_f=Math.max(p.inv.mun_f||0,80);p.inv.mun_r=Math.max(p.inv.mun_r||0,150);p.inv.roquette=Math.max(p.inv.roquette||0,8);
+  p.permis=true;p.magL={};save();return n}
+document.addEventListener('click',e=>{const b=e.target.closest('#pause [data-parsenal]');if(!b||!S)return;e.stopPropagation();const n=giveArsenal();closePause();
+  showToast(`<b>Arsenal complet</b> · ${n} armes, munitions pleines, permis de port d'arme<br><span class="dim">X / molette : changer d'arme · P : vue 1re personne · les armes militaires restent illégales si tu te fais arrêter</span>`,8000)},true);
 /* départ : 9 mm avec silencieux et viseur holographique, chargeur plein et munitions */
 function vmStarter(){if(!S||!S.p)return;const p=P();
   if(!p.vmStarter){p.vmStarter=1;if(!p.inv.pistolet)p.inv.pistolet=1;p.inv.mun_p=Math.max(p.inv.mun_p||0,75);p.wmods=p.wmods||{};p.wmods.pistolet=Object.assign({},p.wmods.pistolet,{sil:true,scope:true});p.magL=p.magL||{};p.magL.pistolet=15;T3.weapon='pistolet';VM.eq=true;save();
