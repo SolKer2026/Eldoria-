@@ -25,12 +25,19 @@ def interp(pts, x):
         if x <= x1: return lerp(y0, y1, (x - x0) / max(1e-6, x1 - x0))
     return pts[-1][1]
 
+def axles(B):
+    L = B['L']; t = B.get('tall')
+    return (L / 2 - L * (.15 if t else .19), -L / 2 + L * (.15 if t else .2))
+
 def body_shell(B, bm):
     """caisse : sections transversales le long de la voiture"""
     L, W, ride, belt = B['L'], B['W'], B['ride'], B['belt']
     r0, f0 = -L / 2, L / 2
     nose, tail = B['nose'], B['tail']
     top_pts = [(r0, tail), (r0 + min(.34, L * .08), lerp(tail, belt, .78)), (r0 + .5, belt), (f0 - .62, belt), (f0 - .2, lerp(nose, belt, .45)), (f0, nose)]
+    if B.get('bed'):
+        zb = r0 + L * B['bed']
+        top_pts = [(r0, belt - .07), (zb, belt - .07), (zb + .1, belt), (f0 - .62, belt), (f0 - .2, lerp(nose, belt, .45)), (f0, nose)]
     bot_pts = [(r0, ride + .12), (r0 + .22, ride), (f0 - .24, ride), (f0, ride + .16)]
     ys = [r0, r0 + .06, r0 + .2, r0 + .42, r0 + .75] + [lerp(r0 + 1, f0 - 1, t / 6) for t in range(7)] + [f0 - .75, f0 - .45, f0 - .22, f0 - .08, f0]
     tall = B.get('tall')
@@ -40,8 +47,13 @@ def body_shell(B, bm):
         taper = 1 - .07 * max(0, 1 - e / .5) ** 2          # coins arrondis vus de dessus
         w = W / 2 * taper
         top = interp(top_pts, y); bot = interp(bot_pts, y)
+        # ailes bombées au-dessus des roues quand la roue dépasse la ligne de caisse
+        wr = B['wr'] * B.get('wh', 1); need = 2 * wr + .08; st = top
+        for za in axles(B):
+            f = max(0, 1 - abs(y - za) / (wr + .32)); f = f * f * (3 - 2 * f)
+            st = max(st, lerp(top, max(top, need), f))
         h = top - bot
-        sec = [(0, bot), (w * .9, bot), (w * .985, bot + h * .12), (w, bot + h * .42), (w * .975, top - h * .12 - .02), (w * .9, top), (0, top + (.0 if tall else .025))]
+        sec = [(0, bot), (w * .9, bot), (w * .985, bot + h * .12), (w, bot + h * .42), (w * .975, st - h * .12 - .02), (w * .86, st), (w * .5, top + (st - top) * .25), (0, top + (.0 if (tall or B.get('bed')) else .025))]
         full = sec + [(-x, z) for (x, z) in reversed(sec[1:-1])]
         loops.append([bm.verts.new((x, y, z)) for (x, z) in full])
     n = len(loops[0])
@@ -85,8 +97,16 @@ def cabin(B, bm, mat_paint, mat_roof, mat_glass):
     for f in (fl, fr, ffront, frear): f.material_index = mat_paint
     ftop.material_index = mat_roof
     # vitres : on creuse un cadre (montants) dans chaque face vitrée
-    glass_faces = [ffront, frear]
-    if not tall: glass_faces += [fl, fr]
+    glass_faces = [] if tall else [ffront, frear, fl, fr]
+    if tall:
+        def tp(t): return lerp(c[3], c[2], t), lerp(belt - .02, roof, t)
+        tb = min(.62, 1.05 / max(.1, roof - belt))
+        ya, za = tp(.06); yb, zb = tp(tb)
+        v = [bm.verts.new(p) for p in [(-(wz(za) - .1), ya + .014, za), ((wz(za) - .1), ya + .014, za), ((wz(zb) - .1), yb + .014, zb), (-(wz(zb) - .1), yb + .014, zb)]]
+        f = bm.faces.new(v); f.material_index = mat_glass
+        zr0 = belt + .35; zr1 = min(roof - .3, zr0 + (roof - belt) * .32)
+        v = [bm.verts.new(p) for p in [(-(wz(zr0) - .28), c[0] - .014, zr0), (-(wz(zr1) - .28), c[0] - .014, zr1), ((wz(zr1) - .28), c[0] - .014, zr1), ((wz(zr0) - .28), c[0] - .014, zr0)]]
+        f = bm.faces.new(v); f.material_index = mat_glass
     for f in glass_faces:
         r = bmesh.ops.inset_individual(bm, faces=[f], thickness=.07 if f in (ffront, frear) else .085, depth=-.012)
         f.material_index = mat_glass
@@ -124,8 +144,9 @@ def build(name, B):
     # passages de roues découpés (cylindres), parois intérieures sombres
     L, W, wr = B['L'], B['W'], B['wr'] * B.get('wh', 1)
     zF = L / 2 - L * (.15 if B.get('tall') else .19); zR = -L / 2 + L * (.15 if B.get('tall') else .2)
-    for k, y in enumerate((zF, zR)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=wr + .07, depth=W + .6, location=(0, y, wr), rotation=(0, math.pi / 2, 0))
+    ra = wr + .07; za = min(wr, B['belt'] - .07 - ra)
+    for k, (y, sx) in enumerate([(zF, 1), (zF, -1), (zR, 1), (zR, -1)]):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=ra, depth=.75, location=(sx * (W / 2 - .2), y, za), rotation=(0, math.pi / 2, 0))
         cut = bpy.context.active_object; cut.data.materials.append(bpy.data.materials['dark'])
         bo = ob.modifiers.new('arch%d' % k, 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.object = cut; bo.solver = 'EXACT'
         try: bo.material_mode = 'TRANSFER'
