@@ -100,7 +100,7 @@ def cabin(B, bm, mat_paint, mat_roof, mat_glass):
     glass_faces = [] if tall else [ffront, frear, fl, fr]
     if tall:
         def tp(t): return lerp(c[3], c[2], t), lerp(belt - .02, roof, t)
-        tb = min(.62, 1.05 / max(.1, roof - belt))
+        tb = .84 if B.get('bus') else min(.62, 1.05 / max(.1, roof - belt))
         ya, za = tp(.06); yb, zb = tp(tb)
         v = [bm.verts.new(p) for p in [(-(wz(za) - .1), ya + .014, za), ((wz(za) - .1), ya + .014, za), ((wz(zb) - .1), yb + .014, zb), (-(wz(zb) - .1), yb + .014, zb)]]
         f = bm.faces.new(v); f.material_index = mat_glass
@@ -126,7 +126,22 @@ def cabin(B, bm, mat_paint, mat_roof, mat_glass):
             v = [bm.verts.new(p) for p in pts]
             f = bm.faces.new(v if sx > 0 else list(reversed(v))); f.material_index = mat_glass
         zt = roof - .22; za = lerp(belt, roof, .42)
-        for sx in (-1, 1):
+        if B.get('bus'):
+            # bus : grandes vitres en série, portes vitrées côté trottoir, bandeau de destination
+            zt = roof - .28; za = belt + .22; y = c[0] + .45
+            while y + 1.0 < c[3] - .3:
+                for sx in (-1, 1): panel(sx, y, min(y + 1.18, c[3] - .3), za, zt)
+                y += 1.32
+            def door(ya, yb):
+                pts = [((wz(B['ride'] + .5) + .016), ya, B['ride'] + .45), ((wz(B['ride'] + .5) + .016), yb, B['ride'] + .45), ((wz(zt) + .016), yb, zt), ((wz(zt) + .016), ya, zt)]
+                v = [bm.verts.new(p) for p in pts]; f = bm.faces.new(v); f.material_index = mat_glass
+                v = [bm.verts.new((p[0] + .004, p[1], p[2])) for p in [pts[0], (pts[0][0], (ya + yb) / 2 - .03, pts[0][2]), (pts[3][0], (ya + yb) / 2 - .03, pts[3][2]), pts[3]]]
+            door(c[3] - 1.15, c[3] - .2); door(-.65, .55)
+            yb_, zb_ = lerp(c[3], c[2], .97), lerp(belt - .02, roof, .97); ya_, za_ = lerp(c[3], c[2], .86), lerp(belt - .02, roof, .86)
+            v = [bm.verts.new(p) for p in [(-(wz(za_) - .15), ya_ + .02, za_), ((wz(za_) - .15), ya_ + .02, za_), ((wz(zb_) - .15), yb_ + .02, zb_), (-(wz(zb_) - .15), yb_ + .02, zb_)]]
+            f = bm.faces.new(v); f.material_index = 3
+        else:
+          for sx in (-1, 1):
             panel(sx, c[3] - 1.15, c[3] - .28, za, zt)                # vitre conducteur
             if B.get('pax_win'):
                 panel(sx, c[0] + .5, c[3] - 1.4, za, zt)
