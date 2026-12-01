@@ -7185,6 +7185,221 @@ function vmStarter(){if(!S||!S.p)return;const p=P();
 {const _lpVM=loop3;loop3=function(){_lpVM();try{if(S&&!TITLE)vmStarter();vmTick()}catch(e){console.error(e)}}}
 
 {const _lpPS=loop3;loop3=function(){_lpPS();const n=performance.now();const dt=Math.min(.05,(n-PSQT)/1000);PSQT=n;try{if(S&&!GT.pause&&T3.world)pseqTick(dt)}catch(e){console.error(e);pseqEnd()}}}
+/* ===================== INTELLIGENCE DES PNJ =====================
+   Perception (coups de feu, explosions, bagarres, braquages, corps, chauffards, arme braquée),
+   tempéraments (peureux, curieux, témoin qui appelle la police, téméraire), réactions
+   (fuir en contournant les obstacles, se recroqueviller, mains en l'air, regarder, filmer,
+   appeler la police, plonger hors de la route), traversées prudentes, combat tactique
+   (encerclement, tir en mouvement, couverture, rechargement, fuite des blessés) et police
+   qui cherche ta dernière position connue. */
+const AI={st:[],bodies:[],routs:[],aimA:null,aimT:0,fT:0,callCd:0,tauntT:3,seenT:0,lkp:null,pcp:null,pcv:{x:0,z:0}};
+const AIK=[0,.45,-.45,.9,-.9,1.4,-1.4,2,-2,2.7,-2.7];
+const AISAY={
+  flee:[`« Il tire ! »`,`« Courez ! »`,`« À l'aide ! »`,`« Sauve qui peut ! »`,`« Mon Dieu ! »`,`« Pas moi, pas moi ! »`,`« Tout le monde à terre ! »`],
+  cower:[`« Ne tirez pas ! »`,`« Pitié… »`,`« J'ai rien vu ! »`,`« Non non non… »`],
+  hands:[`« Ne tirez pas ! »`,`« Calme, calme ! »`,`« Je veux pas d'ennuis ! »`,`« Prenez ce que vous voulez ! »`,`« Baisse ça, mec ! »`],
+  watch:[`« C'est quoi ce bordel ? »`,`« Oh la vache… »`,`« Je filme tout ! »`,`« Ça va passer sur le Net, ça. »`,`« Quelqu'un appelle les flics ? »`],
+  call:[`« Allô, la police ? »`,`« Venez vite, ça tire ! »`,`« Oui, il est encore là ! »`,`« Envoyez quelqu'un ! »`],
+  look:[`« C'était quoi, ça ? »`,`« T'as entendu ? »`,`« Hein ? »`],
+  dive:[`« Hé ! »`,`« Ça va pas, non ?! »`,`« Chauffard ! »`,`« Regarde devant toi ! »`,`« Malade ! »`],
+  calm:[`« Il est complètement taré… »`,`« Je rentre chez moi. »`,`« Plus jamais je passe par ici. »`,`« J'en tremble encore. »`],
+  rob:[`« Tiens, prends tout ! »`,`« C'est tout ce que j'ai ! »`,`« Mon portefeuille, tiens ! »`],
+  stop:[`« D'accord, d'accord, je raccroche ! »`,`« J'ai appelé personne ! »`],
+  cover:[`« À couvert ! »`,`« Couvre-moi ! »`,`« Je me planque ! »`],
+  reload:[`« Je recharge ! »`,`« Couvrez-moi, je recharge ! »`],
+  group:[`« Encerclez-le ! »`,`« Prenez-le à revers ! »`,`« Il est là ! »`,`« Contournez-le ! »`,`« Lâchez rien ! »`],
+  solo:[`« T'es mort ! »`,`« Approche, si t'es un homme ! »`,`« Tu vas le regretter ! »`,`« C'est mon quartier ici ! »`],
+  rout:[`« Je me tire ! »`,`« J'suis pas payé pour ça ! »`,`« Laisse-moi ! »`],
+  cop:[`« Police ! Plus un geste ! »`,`« Police ! Les mains en l'air ! »`,`« Arrête-toi ! »`],
+  copS:[`« Il est passé où ? »`,`« Fouillez le secteur ! »`,`« Je l'ai perdu de vue ! »`],
+  copR:[`« Il est là ! »`,`« Je le vois ! »`,`« Suspect repéré ! »`]};
+function aiSay(c,k,d=1.8){try{if(c&&c.g)bubble(c.g,pick(AISAY[k]),d)}catch(e){}}
+function aiStim(x,z,r,kind,lvl,pc){if(!T3.world3)return;AI.st.push({x,z,r,kind,lvl,pc:pc!==false});if(AI.st.length>40)AI.st.shift()}
+function aiTemper(a){if(!a.tp){const r=Math.random();a.tp=r<.42?'peur':r<.66?'curieux':r<.86?'appel':'brave'}return a.tp}
+/* ligne de vue : aucun bâtiment entre deux points */
+function aiLos(x0,z0,x1,z1){const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz);const n=Math.ceil(l/.7);for(let i=1;i<n;i++){const t=i/n;if(blocked(x0+dx*t,z0+dz*t,.05))return false}return true}
+/* déplacement avec contournement : essaie la direction voulue puis des angles de plus en plus ouverts */
+function aiMove(g,ux,uz,sp,dt,bf){const l=Math.hypot(ux,uz);if(l<1e-4)return false;ux/=l;uz/=l;const st=sp*dt,la=Math.max(st,.75);const u=g.userData;const ss=u.ss||(u.ss=Math.random()<.5?1:-1);
+  if(bf(g.position.x,g.position.z,.05)){g.position.x+=ux*st;g.position.z+=uz*st;u.mvx=ux;u.mvz=uz;return true}
+  for(const k of AIK){const kk=k*ss,c=Math.cos(kk),s=Math.sin(kk);const vx=ux*c-uz*s,vz=ux*s+uz*c;if(!bf(g.position.x+vx*la,g.position.z+vz*la,.3)){g.position.x+=vx*st;g.position.z+=vz*st;u.mvx=vx;u.mvz=vz;return true}}
+  u.ss=-ss;return false}
+/* une route est-elle sûre à traverser entre deux points ? */
+function aiRoadBusy(x0,z0,x1,z1){const sx=x1-x0,sz=z1-z0,sl2=sx*sx+sz*sz||1,mx=(x0+x1)/2,mz=(z0+z1)/2,hl=Math.sqrt(sl2)/2;
+  const segD=(x,z)=>{const t=clamp(((x-x0)*sx+(z-z0)*sz)/sl2,0,1);return Math.hypot(x-(x0+sx*t),z-(z0+sz*t))};
+  for(const t of T3.tcars||[]){if(!t.m||!t.m.parent||t.mode==='parked')continue;const m=t.m.position;if(Math.abs(m.x-mx)>45||Math.abs(m.z-mz)>45)continue;if(segD(m.x,m.z)<2.9)return true;
+    const v=Math.abs(t.v||0);if(v<.6)continue;const hx=Math.sin(t.m.rotation.y),hz=Math.cos(t.m.rotation.y);const rx=mx-m.x,rz=mz-m.z;const a=rx*hx+rz*hz;const lat=Math.abs(rx*hz-rz*hx);if(a>0&&lat<hl+1.8&&a<v*3+5)return true}
+  if(T3.drive&&T3.carMesh&&Math.abs(T3.cspd||0)>1.5){const m=T3.carMesh.position;if(segD(m.x,m.z)<3+Math.abs(T3.cspd)*2)return true}
+  return false}
+
+/* ---------- poses : mains en l'air, recroquevillé ---------- */
+{const _po=poseOf;poseOf=function(set,i){if(set==='hands')return{s:0,arm:0,l1:0,l2:0,by:i?1:0,hands:true};if(set==='cower')return{s:0,arm:0,l1:0,l2:0,by:4,sit:true,cower:true,shk:i};return _po(set,i)}}
+{const _dc=drawChar;drawChar=function(q,dir,fr){const c=_dc(q,dir,fr);if(typeof fr!=='object'||!(fr.hands||fr.cower))return c;try{const x=c.getContext('2d');const oy=fr.by||0;
+    const J=hx(q.jacket),Jl=mul(J,1.28),Jd=mul(J,.62),Sk=hx(q.skin),Skd=mul(Sk,.74),Pn=hx(q.pants);const slv=q.sleeve!=='none';const Sl=slv?Jl:Sk,Sc=slv?Jd:Skd;const tl=q.coat?20:13;
+    /* coordonnées du sprite (le canevas a 1 px de marge pour le contour) */
+    const F=(X,Y,W,H,col)=>{x.fillStyle=col;x.fillRect(X+1,Y+1,W,H)};
+    const R=(X,Y,W,H,col)=>{x.fillStyle='#000';x.fillRect(X,Y,W+2,H+2);x.fillStyle=col;x.fillRect(X+1,Y+1,W,H)};
+    const TL=(x0,y0,x1,y1,w,col,col2)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))|0;x.fillStyle='#000';for(let i=0;i<=n;i++){const t=n?i/n:0;x.fillRect(Math.round(x0+(x1-x0)*t),Math.round(y0+(y1-y0)*t),w+2,w+2)}
+      for(let i=0;i<=n;i++){const t=n?i/n:0;x.fillStyle=col2&&i>n*.72?col2:col;x.fillRect(Math.round(x0+(x1-x0)*t)+1,Math.round(y0+(y1-y0)*t)+1,w,w)}};
+    if(dir==='side'){/* efface le bras pendant : on repeint le torse et le haut des jambes */
+      F(11,19+oy,11,tl,J);F(11,19+oy,3,tl,Jl);F(19,19+oy,3,tl,Jd);if(!fr.cower)F(13,19+oy+tl,5,Math.max(0,33-(19+tl)),Pn);
+      if(fr.hands){TL(16,21+oy,25,7+oy,4,Sl,Sk);R(25,3+oy,4,4,Sk)}
+      else{TL(15,21+oy,20,8+oy,4,Sl);TL(20,5+oy,11,4+oy,4,Sc,Sk)}}
+    else{/* efface les deux bras pendants */
+      x.clearRect(3,20+oy,6,22);x.clearRect(25,20+oy,6,22);x.fillStyle='#000';x.fillRect(8,20+oy,1,tl+1);x.fillRect(25,20+oy,1,tl+1);
+      const A=dir==='up'?Sc:Sl,B=Sc;
+      if(fr.hands){R(4,4+oy,4,18,A);R(24,4+oy,4,18,B);R(4,0+oy,4,4,Sk);R(24,0+oy,4,4,Skd)}
+      else{const s=fr.shk?1:0;R(4,8+oy+s,4,14,A);R(24,8+oy+s,4,14,B);R(4,3+oy+s,23,3,dir==='up'?Sc:A);if(dir!=='up'){R(12,4+oy+s,4,3,Sk);R(16,4+oy+s,4,3,Skd)}}}
+  }catch(e){}return c}}
+{const _ac=animChar;animChar=function(g,moving,speed=1,mode){if(!moving&&(mode==='hands'||mode==='cower')){const u=g.userData;if(u.ph==null)u.ph=Math.random()*10;const t=T3.time+u.ph;const i=Math.floor(t*(mode==='cower'?7:1.6))%2;const dir=u.dir==='side'&&u.flip?'sideL':u.dir;const m=frameTex(u.tex,dir,mode,i);if(u.sp.material.map!==m){u.sp.material.map=m;u.sp.material.needsUpdate=true}return}return _ac(g,moving,speed,mode)}}
+
+/* ---------- réactions d'un passant ---------- */
+function aiReact(a,s,d){if(a.scr||a.runT>0||!a.g.parent)return;const tp=aiTemper(a);const A=a.ai;
+  if(A){if(A.k==='dive')return;if(A.lvl>s.lvl||(A.lvl===s.lvl&&A.k!=='look')){if(A.k==='flee'||A.k==='watch'||A.k==='call'){A.sx=s.x;A.sz=s.z;if(A.k!=='flee')A.t=Math.min(A.t,2)}return}}
+  if(a.busy)try{endBusy(a)}catch(e){a.busy=null}
+  a.flee=false;let k,after=null;
+  if(s.lvl>=3){k=d<9&&(tp==='peur'?Math.random()<.6:Math.random()<.25)?'cower':'flee';if(tp==='appel'||tp==='brave')after='call'}
+  else if(s.lvl===2){k=d<5?'flee':tp==='peur'?'flee':tp==='curieux'?'watch':tp==='appel'?'call':(Math.random()<.5?'watch':'call');if(k==='flee'&&tp!=='peur'&&s.pc)after='call'}
+  else{k=tp==='peur'&&s.kind!=='bruit'?'flee':'look'}
+  a.ai={k,t:0,lvl:s.lvl,sx:s.x,sz:s.z,pc:s.pc,after,dur:k==='cower'?rnd(3,6):k==='look'?rnd(1.5,3):k==='watch'?rnd(9,16):k==='call'?rnd(6,8):0,film:tp==='curieux'&&Math.random()<.7,kind:s.kind};
+  if(k==='flee'||k==='cower')a.ai.lvl=Math.max(a.ai.lvl,2);
+  if(k!=='look'||Math.random()<.3)if(Math.random()<(k==='flee'?.35:.6))aiSay(a,k==='watch'&&a.ai.film?'watch':k);
+  /* la panique se propage aux voisins */
+  if(k==='flee'&&s.lvl>=2&&!a.cont){a.cont=1;AI.st.push({x:a.g.position.x,z:a.g.position.z,r:7,kind:'panique',lvl:1,pc:false})}}
+function aiCalm(a){const A=a.ai;a.ai=null;a.cont=0;const g=a.g;
+  const q=ringNearest(g.position.x,g.position.z);if(a.ring&&q)Object.assign(a.ring,q,{cross:null});else if(!a.ring){a.tx=g.position.x;a.tz=g.position.z}
+  if(A&&A.lvl>=2&&Math.random()<.45){a.leaving=true;a.home=null;try{goHome(a,0)}catch(e){}if(Math.random()<.4)aiSay(a,'calm',2.2)}else if(A&&A.lvl>=2){a.jog=true;setTimeout(()=>{a.jog=false},6000)}}
+function aiPed(a,dt){const A=a.ai,g=a.g,pl=T3.player.position;A.t+=dt;
+  const px=g.position.x-pl.x,pz=g.position.z-pl.z,dp=Math.hypot(px,pz);if(dp>62){ambRemove(a);return}
+  if(T3.drive&&Math.abs(T3.cspd)>4.5&&T3.carMesh&&Math.hypot(g.position.x-T3.carMesh.position.x,g.position.z-T3.carMesh.position.z)<1.5){a.ai=null;ambConvert(a);runOver(a,Math.abs(T3.cspd));return}
+  const dx=g.position.x-A.sx,dz=g.position.z-A.sz,d=Math.hypot(dx,dz)||.01;
+  /* on interrompt un témoin au téléphone en s'approchant */
+  if(A.k==='call'&&A.pc&&dp<3&&!T3.drive){aiSay(a,'stop');A.k='flee';A.t=0;A.after=null;A.sx=pl.x;A.sz=pl.z;return}
+  switch(A.k){
+    case 'dive':{const st=Math.min(1,A.t/.32);if(st<1){const nx=g.position.x+A.vx*7.5*dt,nz=g.position.z+A.vz*7.5*dt;if(!blockedWorld(nx,nz,.25)){g.position.x=nx;g.position.z=nz}faceTo(g,A.vx,A.vz);animChar(g,true,2.4)}
+      else if(A.t<.9)animChar(g,false,1,'cower');else{const tp=aiTemper(a);if(tp==='peur'){A.k='flee';A.t=0;A.lvl=2}else{A.k='look';A.t=0;A.dur=rnd(1.5,2.5);A.lvl=1}}break}
+    case 'flee':{const ok=aiMove(g,dx,dz,4.7,dt,blockedWorld);const u=g.userData;faceTo(g,ok?u.mvx:dx,ok?u.mvz:dz);animChar(g,true,2);
+      if((A.t>3&&d>30)||A.t>16){if(A.after==='call'&&A.pc){A.k='call';A.t=0;A.dur=rnd(6,8);A.after=null;aiSay(a,'call')}else aiCalm(a)}break}
+    case 'cower':faceTo(g,-dx,-dz);animChar(g,false,1,'cower');if(A.t>A.dur){A.k='flee';A.t=0}break;
+    case 'hands':faceTo(g,-px,-pz);animChar(g,false,1,'hands');A.na=(A.na||0)+dt;if(A.na>1.2){A.k='flee';A.t=0;A.sx=pl.x;A.sz=pl.z;A.lvl=2;A.after=aiTemper(a)!=='peur'?'call':null}break;
+    case 'look':faceTo(g,-dx,-dz);animChar(g,false);if(A.t>A.dur)aiCalm(a);break;
+    case 'watch':{if(d<9){aiMove(g,dx,dz,1.4,dt,blockedWorld);faceTo(g,-dx,-dz);animChar(g,true,.8)}else{faceTo(g,-dx,-dz);animChar(g,false,1,A.film?'phone':undefined)}
+      if(A.t>A.dur){if(aiTemper(a)!=='curieux'&&A.pc){A.k='call';A.t=0;A.dur=rnd(6,8);aiSay(a,'call')}else aiCalm(a)}break}
+    case 'call':{if(d<12){aiMove(g,dx,dz,1.6,dt,blockedWorld);animChar(g,true,.9)}else animChar(g,false,1,'phone');faceTo(g,dx,dz);
+      if(!A.done&&A.t>4.5){A.done=true;if(A.pc&&dp<75&&AI.callCd<=0&&!S.enc){const p=P();AI.callCd=25;const h=A.lvl>=3?12:7;p.heat=Math.min(100,p.heat+h);showToast(`<b>Témoin</b><br>Un passant a appelé la police et donné ton signalement.`,3000);try{sfx('alarm')}catch(e){}renderTop()}}
+      if(A.t>A.dur)aiCalm(a);break}
+    default:aiCalm(a)}}
+
+/* ---------- perception ---------- */
+function aiPerceive(dt){const pl=T3.player.position;AI.callCd-=dt;
+  if(S.fight){AI.fT-=dt;if(AI.fT<=0){AI.fT=1.2;aiStim(pl.x,pl.z,15,'bagarre',2,true)}}
+  for(const b of AI.bodies){b.t-=dt;b.e-=dt;if(b.e<=0){b.e=3;aiStim(b.x,b.z,12,'corps',2,true)}}AI.bodies=AI.bodies.filter(b=>b.t>0);
+  /* fuyards du combat */
+  for(const r of AI.routs){r.t-=dt;const g=r.c.g;if(g&&g.parent){const ok=aiMove(g,g.position.x-pl.x,g.position.z-pl.z,4.6,dt,blocked);const u=g.userData;faceTo(g,ok?u.mvx:1,ok?u.mvz:0);animChar(g,true,2)}
+    if(r.t<=0){r.n.ko={loc:'fui',until:S.min+180};try{syncChars()}catch(e){}}}AI.routs=AI.routs.filter(r=>r.t>0);
+  /* stimuli → passants et conducteurs */
+  const st=AI.st;AI.st=[];
+  for(const s of st){for(const a of T3.amb){const d=Math.hypot(a.g.position.x-s.x,a.g.position.z-s.z);if(d<s.r)aiReact(a,s,d)}
+    if(s.lvl>=3)for(const t of T3.tcars||[]){if(!t.m||t.mode==='parked'||t.broken)continue;const d=Math.hypot(t.m.position.x-s.x,t.m.position.z-s.z);if(d<s.r*.8){if(!t.panic){t.vm0=t.vmax;t.vmax=(t.vmax||10)*1.45;if(Math.random()<.25)try{bubble(t.m,pick([`« Ça tire ! »`,`« On se casse ! »`,`« Démarre, démarre ! »`]),1.6)}catch(e){}}t.panic=rnd(7,11)}}}
+  for(const t of T3.tcars||[])if(t.panic){t.panic-=dt;if(t.panic<=0){t.panic=0;if(t.vm0)t.vmax=t.vm0;t.vm0=null}}
+  /* arme braquée sur un passant : mains en l'air, puis il lâche son portefeuille */
+  const w=hasW(T3.weapon)?T3.weapon:'poings';const W=WEAP[w]||{};let tgt=null;
+  if(W.gun&&!T3.drive&&!S.fight&&!S.enc&&T3.view!=='top'){let bs=Infinity;for(const a of T3.amb){if(a.scr||a.runT>0)continue;const s=aimScore(a.g,10,.14);if(s<bs){bs=s;tgt=a}}}
+  if(tgt&&tgt===AI.aimA)AI.aimT+=dt;else{AI.aimA=tgt;AI.aimT=0}
+  if(tgt&&AI.aimT>.35){const a=tgt;if(!a.ai||(a.ai.k!=='hands'&&a.ai.k!=='dive'&&a.ai.k!=='cower')){if(a.busy)try{endBusy(a)}catch(e){a.busy=null}a.ai={k:'hands',t:0,lvl:2,sx:pl.x,sz:pl.z,pc:true,na:0};aiSay(a,'hands');aiStim(a.g.position.x,a.g.position.z,8,'menace',1,true)}
+    if(a.ai&&a.ai.k==='hands'){a.ai.na=0;a.ai.sx=pl.x;a.ai.sz=pl.z;const dd=Math.hypot(a.g.position.x-pl.x,a.g.position.z-pl.z);if(dd<5){a.ai.held=(a.ai.held||0)+dt;if(a.ai.held>2.2&&!a.robbed){a.robbed=true;const p=P();const v=5+Math.floor(Math.random()*36);p.eddies+=v;p.heat=Math.min(100,p.heat+5);aiSay(a,'rob');try{floatTxt(a.g.position,'+'+v+' $','#f2c94c');sfx('click')}catch(e){}log(`Le passant te jette son portefeuille : +${v} $.`,'warn');renderTop()}}}}
+  /* voiture du joueur : les piétons plongent sur le côté */
+  if(T3.drive&&T3.carMesh){const m=T3.carMesh.position;if(AI.pcp&&dt>0){AI.pcv.x=(m.x-AI.pcp.x)/dt;AI.pcv.z=(m.z-AI.pcp.z)/dt}AI.pcp={x:m.x,z:m.z};const v=Math.hypot(AI.pcv.x,AI.pcv.z);
+    if(v>6){const fx=AI.pcv.x/v,fz=AI.pcv.z/v;for(const a of T3.amb){if(a.scr||a.runT>0||(a.ai&&(a.ai.k==='dive'||a.ai.k==='cower')))continue;const rx=a.g.position.x-m.x,rz=a.g.position.z-m.z;const ah=rx*fx+rz*fz;if(ah<=0||ah>v*.75+2.5)continue;const lat=rx*fz-rz*fx;if(Math.abs(lat)>2.3)continue;
+      if(a.dodgeT>T3.time)continue;a.dodgeT=T3.time+3;if(Math.random()<.22)continue;
+      if(a.busy)try{endBusy(a)}catch(e){a.busy=null}const sg=Math.abs(lat)>.2?Math.sign(lat):(Math.random()<.5?1:-1);a.ai={k:'dive',t:0,lvl:2,sx:m.x,sz:m.z,pc:true,vx:fz*sg,vz:-fx*sg};if(Math.random()<.6)aiSay(a,'dive')}}}
+  else AI.pcp=null}
+
+/* les passants « occupés » par l'IA échappent à la routine de base */
+{const _atAI=ambTick;ambTick=function(dt){if(!T3.world3||!T3.world)return _atAI(dt);
+  try{aiPerceive(dt)}catch(e){console.error(e)}
+  const mine=T3.amb.filter(a=>a.ai&&!a.scr&&!(a.runT>0));
+  if(!mine.length)return _atAI(dt);
+  T3.amb=T3.amb.filter(a=>!mine.includes(a));const _tg=ambTarget;ambTarget=()=>Math.max(0,_tg()-mine.length);
+  try{_atAI(dt)}finally{ambTarget=_tg;T3.amb.push(...mine)}
+  for(const a of mine)if(T3.amb.includes(a)){try{aiPed(a,dt)}catch(e){console.error(e);a.ai=null}}}}
+
+/* traverser : on attend un trou dans la circulation */
+{const _rs=ringStep;ringStep=function(c,dt){const r=c.ring;if(r&&r.cross&&!r.cross.ok&&!(c.waitX>0)){const g=c.g;
+    if(aiRoadBusy(g.position.x,g.position.z,r.cross.x,r.cross.z)){c.xw=(c.xw||0)+dt;faceTo(g,r.cross.x-g.position.x,r.cross.z-g.position.z);animChar(g,false);if(c.xw<14)return}
+    r.cross.ok=true;c.xw=0}
+  return _rs(c,dt)}}
+
+/* ---------- sources de stimuli ---------- */
+const aiSil=w=>{try{return!!(P().wmods&&P().wmods[w]&&P().wmods[w].sil)}catch(e){return false}};
+{const _sw=rtSwing;rtSwing=function(w,force){const W=WEAP[hasW(w)?w:'poings']||{};const r=_sw(w,force);try{if(W.gun&&T3.world3){const p=T3.player.position;aiStim(p.x,p.z,aiSil(w)?13:40,'tir',3,true)}}catch(e){}return r}}
+{const _sa=rtSwingAir;rtSwingAir=function(w){const W=WEAP[w]||{};const r=_sa(w);try{if(W.gun&&T3.world3){const p=T3.player.position;aiStim(p.x,p.z,aiSil(w)?13:40,'tir',3,true)}}catch(e){}return r}}
+{const _es=enemyStrike;enemyStrike=function(n,c,ranged){try{if(ranged&&c&&T3.world3)aiStim(c.g.position.x,c.g.position.z,34,'tir',3,true)}catch(e){}return _es(n,c,ranged)}}
+{const _fb=fragBlast;fragBlast=function(x,z){try{aiStim(x,z,50,'boom',3,true)}catch(e){}return _fb(x,z)}}
+{const _bl=blast;blast=function(x,z,o){try{aiStim(x,z,o&&o.flash?24:50,'boom',3,true)}catch(e){}return _bl(x,z,o)}}
+{const _cj=carjack;carjack=function(t){const had=T3.drive;const r=_cj(t);try{if(!had&&T3.drive){const p=T3.player.position;aiStim(p.x,p.z,16,'braquage',2,true)}}catch(e){}return r}}
+{const _ro=runOver;runOver=function(ch,speed){try{if(ch&&ch.g)aiStim(ch.g.position.x,ch.g.position.z,20,'accident',2,true)}catch(e){}return _ro(ch,speed)}}
+{const _dn=downNpc;downNpc=function(n,lethal,W){let pos=null;try{const c=charOf(n);if(c&&T3.world3)pos={x:c.g.position.x,z:c.g.position.z}}catch(e){}const r=_dn(n,lethal,W);try{if(pos&&!n.alive){AI.bodies.push({x:pos.x,z:pos.z,t:45,e:.5});if(AI.bodies.length>6)AI.bodies.shift()}}catch(e){}return r}}
+
+/* ---------- combat tactique ---------- */
+function aiCover(x,z,pl){let best=null,bs=1e9;for(let i=0;i<16;i++){const a=Math.random()*6.283,r=rnd(1.5,6.5);const cx=x+Math.cos(a)*r,cz=z+Math.sin(a)*r;if(blocked(cx,cz,.35))continue;const dp=Math.hypot(cx-pl.x,cz-pl.z);if(dp<4||dp>14)continue;if(aiLos(cx,cz,pl.x,pl.z))continue;
+    let wall=false;for(const o of[[1.1,0],[-1.1,0],[0,1.1],[0,-1.1]])if(blocked(cx+o[0],cz+o[1],.05)){wall=true;break}if(!wall)continue;const s=r+Math.abs(dp-7)*.5;if(s<bs){bs=s;best={x:cx,z:cz}}}return best}
+function aiRout(n,c){const F=S.fight;if(!F)return;F.en=F.en.filter(id=>id!==n.id);aiSay(c,'rout');log(`${nm(n)} prend ses jambes à son cou.`,'warn');if(F.t===n.id&&F.en.length)F.t=F.en[0];AI.routs.push({n,c,t:3.5})}
+rtTick=function(dt){
+  const F=S.fight;const pl=T3.player.position;
+  if(!T3.inFight){T3.inFight=true;T3.fightLog=Math.max(0,S.log.length-3);T3.parley=false}
+  let far=true;const L=[];
+  for(const id of F.en){const n=S.npcs[id];if(!n||!n.alive||n.ko)continue;const c=charOf(n);if(!c)continue;L.push({n,c,d:Math.hypot(pl.x-c.g.position.x,pl.z-c.g.position.z)||.01})}
+  /* au corps à corps, deux attaquants à la fois : les autres tournent autour en attendant leur tour */
+  L.filter(o=>!(EWEAP[o.n.arme][1]>0)).sort((a,b)=>a.d-b.d).slice(0,2).forEach(o=>o.tok=true);
+  AI.tauntT-=dt;
+  for(const o of L){const n=o.n,c=o.c,g=c.g,d=o.d;const dx=pl.x-g.position.x,dz=pl.z-g.position.z;if(d<18)far=false;
+    const A=c.ai2||(c.ai2={sd:Math.random()<.5?1:-1,st:rnd(1,2.5),pref:rnd(4.5,7.5),shots:0,mode:'go',mt:0,cov:null,hp0:n.hp,next:rnd(3,6)});
+    const ranged=EWEAP[n.arme][1]>0;const rng=ranged?8.5:1.35;c.cd=(c.cd??rnd(.5,1.1))-dt;
+    A.st-=dt;if(A.st<=0){A.st=rnd(1,2.6);A.sd=-A.sd}A.mt+=dt;
+    const ux=dx/d,uz=dz/d;
+    let sx=0,sz=0;for(const o2 of L){if(o2===o)continue;const ex=g.position.x-o2.c.g.position.x,ez=g.position.z-o2.c.g.position.z,el=Math.hypot(ex,ez);if(el<2.4&&el>.01){sx+=ex/el*(2.4-el);sz+=ez/el*(2.4-el)}}
+    const base=(n.fac==='maelstrom'||n.fac==='animals'?3.4:3);
+    if(!A.fl&&n.hp<n.hpMax*.28){A.fl=true;if(!n.traits.includes('brutal')&&Math.random()<(n.traits.includes('lâche')?.75:.3)&&F.en.length>0){aiRout(n,c);continue}}
+    let mx=0,mz=0,sp=base,shoot=false;
+    if(ranged){const see=aiLos(g.position.x,g.position.z,pl.x,pl.z);
+      if(A.mode==='reload'){mx=-ux-uz*A.sd*.6;mz=-uz+ux*A.sd*.6;sp=base*.5;if(A.mt>1.7){A.mode='go';A.mt=0;A.shots=0}}
+      else if(A.mode==='cover'){const cv=A.cov;const ex=cv.x-g.position.x,ez=cv.z-g.position.z,el=Math.hypot(ex,ez);
+        if(!A.inC&&el>.45){mx=ex;mz=ez;sp=base*1.15;if(A.mt>5){A.mode='go';A.mt=0;A.cov=null}}
+        else{if(!A.inC){A.inC=true;A.mt=0}if(A.mt>A.hide||d<3){A.mode='go';A.mt=0;A.inC=false;A.cov=null;A.next=rnd(5,9);c.cd=Math.min(c.cd,.35)}}}
+      else{if(!see){mx=ux;mz=uz;sp=base}
+        else{const rad=d>A.pref+1.2?1:d<A.pref-1.8?-1:0;mx=ux*rad-uz*A.sd*.8;mz=uz*rad+ux*A.sd*.8;sp=rad?base*.85:1.7;shoot=d<rng}
+        A.next-=dt;if(A.next<=0&&d>3){if(n.hp<A.hp0||Math.random()<.5){const cv=aiCover(g.position.x,g.position.z,pl);if(cv){A.mode='cover';A.cov=cv;A.mt=0;A.hide=rnd(1.4,2.8);A.inC=false;if(Math.random()<.6)aiSay(c,'cover')}else A.next=rnd(2,4)}else A.next=rnd(3,6)}}
+      if(shoot&&c.cd<=0){c.cd=rnd(1.1,1.8);A.shots++;faceTo(g,dx,dz);if(enemyStrike(n,c,true))return;if(A.shots>=3+(Math.random()*3|0)){A.mode='reload';A.mt=0;if(Math.random()<.5)aiSay(c,'reload')}}}
+    else if(o.tok){
+      if(d>rng*.85){const zz=Math.sin(T3.time*5+g.id)*.45;mx=ux-uz*zz;mz=uz+ux*zz;sp=base}
+      else{faceTo(g,dx,dz);animChar(g,false);if(c.cd<=0){c.cd=rnd(1,1.6);if(enemyStrike(n,c,false))return}continue}}
+    else{const R0=3.4;const rad=d>R0+.8?1:d<R0-.6?-1:0;mx=ux*rad-uz*A.sd;mz=uz*rad+ux*A.sd;sp=rad>0?base:1.5}
+    if(A.mode==='cover'&&A.inC){faceTo(g,dx,dz);animChar(g,false,1,'cower');continue}
+    mx+=sx*1.2;mz+=sz*1.2;let moving=false;if(Math.hypot(mx,mz)>.05)moving=aiMove(g,mx,mz,sp,dt,blocked);
+    faceTo(g,dx,dz);animChar(g,moving,sp>2.5?1.4:.9)}
+  if(AI.tauntT<=0&&L.length){AI.tauntT=rnd(4,7);aiSay(pick(L).c,L.length>1?'group':'solo')}
+  if(far)rtFlee(`Tu as semé tes agresseurs.`);else rtCheckEnd()};
+
+/* ---------- police à pied : vue, dernière position connue, fouille ---------- */
+copsTick=function(dt){const p=P();const L=loc(p.loc);if(!T3.world3||L.type!=='rue')return;const D=S.dist[L.d];const pl=T3.player.position;T3.copCd-=dt;
+  T3.cops=T3.cops.filter(n=>n.alive&&T3.persist.includes(n));
+  const want=D.police<5?0:p.heat>=70?3:p.heat>=45?2:p.heat>=25?1:0;
+  if(want===0&&T3.cops.length){for(const n of T3.cops)evRelease(n);T3.cops=[];AI.lkp=null;return}
+  if(T3.cops.length<want&&T3.copCd<=0&&!S.enc){for(let k=0;k<20;k++){const a=Math.random()*6.28,r=rnd(28,38),x=pl.x+Math.cos(a)*r,z=pl.z+Math.sin(a)*r;if(blockedWorld(x,z,.6))continue;const n=evNpc({role:'flic',fac:'ncpd'},x,z);n.combat+=1;T3.cops.push(n);if(T3.cops.length===1)showToast(`<b>Police</b><br>Des agents ont ton signalement et te cherchent.`,3500);if(!AI.lkp)AI.lkp={x:pl.x,z:pl.z};break}T3.copCd=6}
+  if(S.enc||S.fight||!T3.cops.length){AI.seenT=0;return}
+  let seen=false;
+  for(const n of T3.cops){const c=chOf(n);if(!c)continue;const d=Math.hypot(pl.x-c.g.position.x,pl.z-c.g.position.z);if(d<5||(d<40&&aiLos(c.g.position.x,c.g.position.z,pl.x,pl.z))){seen=true;break}}
+  for(const m of GT.pcars||[]){if(m.leave)continue;const d=Math.hypot(pl.x-m.m.position.x,pl.z-m.m.position.z);if(d<45&&aiLos(m.m.position.x,m.m.position.z,pl.x,pl.z)){seen=true;break}}
+  if(seen){if(AI.seenT>4&&T3.cops[0])aiSay(chOf(pick(T3.cops)),'copR');AI.seenT=0;AI.lkp={x:pl.x,z:pl.z}}else AI.seenT+=dt;
+  for(const n of T3.cops){const c=chOf(n);if(!c)continue;const g=c.g;const dx=pl.x-g.position.x,dz=pl.z-g.position.z,d=Math.hypot(dx,dz);
+    if(d<2.3&&!T3.drive){promote(n);S.enc={type:'arrest',n:n.id};T3.copCd=30;log(`${nm(n)} t'attrape par l'épaule. « Police. Tu ne bouges plus. »`,'bad');vib([80,40,80]);save();render();return}
+    const sees=d<5||(d<40&&aiLos(g.position.x,g.position.z,pl.x,pl.z));
+    if(sees){c.srch=null;if(!(c.shT>T3.time)&&d<16){c.shT=T3.time+9;aiSay(c,'cop',2)}const sp=(T3.drive?6:4.3);const ok=aiMove(g,dx,dz,sp,dt,blockedWorld);const u=g.userData;faceTo(g,dx,dz);animChar(g,ok,1.4)}
+    else if(AI.lkp){let tx=AI.lkp.x,tz=AI.lkp.z;if(c.srch){tx=c.srch.x;tz=c.srch.z}const ex=tx-g.position.x,ez=tz-g.position.z,el=Math.hypot(ex,ez);
+      if(el<1.5){if(!c.srch&&Math.random()<.35)aiSay(c,'copS');let s=null;for(let k=0;k<10&&!s;k++){const a=Math.random()*6.283,r=rnd(4,12),x=AI.lkp.x+Math.cos(a)*r,z=AI.lkp.z+Math.sin(a)*r;if(!blockedWorld(x,z,.5))s={x,z}}c.srch=s;animChar(g,false)}
+      else{const ok=aiMove(g,ex,ez,c.srch?2.2:3.8,dt,blockedWorld);const u=g.userData;faceTo(g,ok?u.mvx:ex,ok?u.mvz:ez);animChar(g,ok,c.srch?.9:1.3)}}}
+  if(AI.seenT>16){AI.seenT=0;AI.lkp=null;T3.copLost=0;for(const n of T3.cops)evRelease(n);T3.cops=[];p.heat=Math.max(0,p.heat-20);T3.copCd=40;showToast(`<b>Semés</b><br>La police a perdu ta trace.`,3000);renderTop()}};
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
