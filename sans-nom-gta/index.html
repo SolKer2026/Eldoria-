@@ -9093,6 +9093,13 @@ function reDaily(){const G=RE(),p=P(),day=dayN();G.ev=G.ev.filter(e=>e.until>=da
   h+=`<div class="meta" style="margin-top:6px">Quartiers en hausse :</div>`+ds.slice(0,3).map(row).join('')+`<div class="meta">En baisse :</div>`+ds.slice(-3).reverse().map(row).join('');
   const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
 
+/* ===================== LOGEMENTS PRIVÉS : PAS DE PASSANTS =====================
+   La foule de passants temporaires n'a rien à faire dans une chambre d'hôtel, un appartement ou une maison
+   (le tien ou un bien que tu visites). Seuls restent les gens qui ont une vraie raison d'être là
+   (colocataire, invité, personnage d'une scène en cours). */
+{const _chP=crowdHere;crowdHere=function(){const r=_chP.apply(this,arguments);try{const L=loc(P().loc);
+  if(L&&(L.type==='maison'||L.type==='appart')&&S.crowd&&Array.isArray(S.crowd.list)){const keep=T3.persist||[];S.crowd.list=S.crowd.list.filter(n=>!n.tmp||keep.includes(n));return S.crowd.list}}catch(e){}return r}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
