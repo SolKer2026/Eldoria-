@@ -2025,20 +2025,22 @@ function isUrban(i,j){return!!cellXZ(i*TT+TT/2,j*TT+TT/2)}
 /* [demi-largeur, type, points de contrôle] ; type hwy = autoroute (panneaux), road = route, blvd = boulevard en ville */
 const HWYS=[
   [6,'hwy',[[3150,6050],[3700,5650],[4300,5100],[4900,4760],[5300,4250],[5650,3720],[6100,3500],[6800,3050],[7500,2600],[7950,2330]]],
-  [6,'hwy',[[1700,5480],[1450,5000],[1300,4300],[1220,3600],[1200,2900],[1300,2200],[1550,1500],[2000,1080],[2900,960],[3900,980],[4900,1100],[5900,1150],[6600,1150],[7300,1080],[7950,1150],[8300,1350]]],
-  [6,'hwy',[[3150,6750],[3800,7000],[4600,7120],[5500,6980],[6300,6650],[6950,6440],[7700,5950],[8400,5150],[8900,4300],[9150,3500],[9050,2700],[8950,2500]]],
+  [6,'hwy',[[1880,5800],[1760,5600],[1450,5000],[1300,4300],[1220,3600],[1200,2900],[1300,2200],[1550,1500],[2000,1080],[2900,960],[3900,980],[4900,1100],[5900,1150],[6600,1150],[7300,1080],[7950,1150],[8300,1350]]],
+  [6,'hwy',[[3150,6750],[3800,7000],[4600,7120],[5500,6980],[6300,6650],[6950,6440],[7700,5950],[8400,5150],[8900,4300],[9150,3500],[9560,3210],[9620,2800],[9360,2540],[8950,2500]]],
   [4.5,'road',[[2420,5420],[2500,5000],[2700,4560],[2760,4380],[2950,3900],[3400,3400],[4100,3150],[4800,3150],[5400,3350],[5700,3450]]],
-  [4.5,'road',[[4900,4760],[4920,4600],[4700,4200],[4300,3800],[4050,3250]]],
+  [4.5,'road',[[4900,4760],[4920,4600],[4700,4200],[4300,3800],[4100,3150]]],
   [4.5,'road',[[6100,3500],[5900,3440],[5760,3430],[5550,3360],[5300,3200],[5250,2900],[5450,2650],[5800,2620],[6050,2800],[6100,3100],[6100,3500]]],
   [4.5,'road',[[9150,1900],[9600,1700],[10050,1560],[10600,1380],[11200,1500]]],
   [4.5,'road',[[10050,1560],[10150,2100],[9900,2800],[9300,3400],[9150,3500]]],
-  [4.5,'road',[[6950,6440],[7000,6380],[7350,6200],[7600,5980]]],
+  [4.5,'road',[[6950,6440],[7000,6380],[7350,6200],[7700,5950]]],
   [4.5,'road',[[1300,4300],[1700,4250],[2200,4300],[2600,4350],[2750,4350]]],
-  [5,'road',[[3800,7000],[3700,7300],[3620,7560],[3480,7645],[2800,7645],[2450,7450],[2250,7250]]],
-  [5,'road',[[8950,2500],[9450,2650],[9480,3000],[9400,3215],[8700,3215]]],
+  [5,'road',[[3800,7000],[3700,7300],[3640,7560],[3480,7668],[2800,7668],[2560,7668],[2440,7520],[2250,7250]]],
+  [4,'road',[[2942,7667],[2942,7634],[2942,7602]]],
+  [5,'road',[[8950,2500],[8600,2700],[8440,3000],[8500,3235],[8854,3235]]],
+  [4,'road',[[8854,3236],[8854,3205],[8854,3174]]],
   [4.5,'road',[[2150,7300],[1950,7600],[1640,7820]]],
-  [4.5,'road',[[8900,4300],[9500,4950],[9950,5650],[10300,6300],[10900,6900]]],
-  [4.5,'road',[[7150,2830],[7250,3000],[7700,3350],[8100,3600]]],
+  [4.5,'road',[[8900,4300],[9500,4950],[9950,5650],[10300,6300]]],
+  [4.5,'road',[[7150,2830],[7250,3000],[7700,3300],[8150,3330],[8500,3235]]],
   [4.5,'road',[[11200,1500],[11350,2400],[11150,3100],[11000,3600],[10300,3900],[9600,3700],[9150,3500]]],
   [4.5,'road',[[6100,3500],[6500,3880],[6900,4250],[7300,4800],[7700,5950]]],
   [4.5,'road',[[5300,4250],[5600,4800],[5950,5350],[6200,6000],[6300,6650]]],
@@ -2050,9 +2052,13 @@ const HWW=[],HWT=[];
 const HPTS=[],HSEG=new Map();
 (function(){const cr=(p0,p1,p2,p3,t)=>{const t2=t*t,t3=t2*t;return 0.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3)};
   /* routes et autoroutes s'arrêtent à l'entrée des villes et des villages (le réseau de rues prend le relais) */
-  const inside=(x,z)=>{const q=urbAt(x,z);return!!q&&(q.u.k==='town'?q.f<.97:q.f<1.2)};
+  const inside=(x,z)=>{const q=urbAt(x,z);if(!q||q.f>1.6)return false;return onCityRoad(x,z)||!!cellXZ(x,z)};
+  /* une extrémité qui tombe dans un pâté de maisons est prolongée jusqu'à la rue la plus proche */
+  const toStreet=e=>{const q=urbAt(e[0],e[1]);if(!q||q.f>1.6)return null;for(let r=0;r<=60;r+=2){let best=null,bd=1e9;for(let a=0;a<32;a++){const x=e[0]+Math.cos(a/32*6.283)*r,z=e[1]+Math.sin(a/32*6.283)*r;if(onCityRoad(x,z)){const d=r;if(d<bd){bd=d;best=[x,z]}}}if(best)return r<=6?null:best}return null};
   const lines=[];HWYS.forEach(([hw,ty,cp])=>{const pts=[];for(let k=0;k<cp.length-1;k++){const p0=cp[Math.max(0,k-1)],p1=cp[k],p2=cp[k+1],p3=cp[Math.min(cp.length-1,k+2)];const n=Math.max(4,Math.round(Math.hypot(p2[0]-p1[0],p2[1]-p1[1])/30));for(let s=0;s<n;s++){const t=s/n;pts.push([cr(p0[0],p1[0],p2[0],p3[0],t),cr(p0[1],p1[1],p2[1],p3[1],t)])}}pts.push(cp[cp.length-1]);
-    if(ty==='blvd'){lines.push([hw,ty,pts]);return}let run=[];for(let k=0;k<pts.length;k++){const inn=inside(pts[k][0],pts[k][1]);if(!inn)run.push(pts[k]);else{if(run.length){run.push(pts[k]);if(run.length>=3)lines.push([hw,ty,run])}run=k+1<pts.length&&!inside(pts[k+1][0],pts[k+1][1])?[pts[k]]:[]}}if(run.length>=3)lines.push([hw,ty,run])});
+    if(ty==='blvd'){lines.push([hw,ty,pts]);return}const edge=(a,b)=>{const ia=inside(a[0],a[1]);let lo=0,hi=1;for(let i=0;i<14;i++){const m=(lo+hi)/2;if(inside(a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m)===ia)lo=m;else hi=m}return[a[0]+(b[0]-a[0])*hi,a[1]+(b[1]-a[1])*hi]};
+    let run=[];for(let k=0;k<pts.length;k++){const inn=inside(pts[k][0],pts[k][1]);if(!inn){if(!run.length&&k>0)run.push(edge(pts[k],pts[k-1]));run.push(pts[k])}else if(run.length){run.push(edge(pts[k-1],pts[k]));if(run.length>=3)lines.push([hw,ty,run]);run=[]}}if(run.length>=3)lines.push([hw,ty,run])});
+  lines.forEach(L=>{if(L[1]==='blvd')return;const pts=L[2];const s0=toStreet(pts[0]);if(s0)pts.unshift(s0);const s1=toStreet(pts[pts.length-1]);if(s1)pts.push(s1)});
   lines.forEach(([hw,ty,pts],hi)=>{HWW.push(hw);HWT.push(ty);HPTS.push(pts);
     for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];const seg={a,b,h:hi,k};const x0=Math.min(a[0],b[0])-12,x1=Math.max(a[0],b[0])+12,z0=Math.min(a[1],b[1])-12,z1=Math.max(a[1],b[1])+12;
       for(let i=Math.floor(x0/TT);i<=Math.floor(x1/TT);i++)for(let j=Math.floor(z0/TT);j<=Math.floor(z1/TT);j++){const key=i+','+j;if(!HSEG.has(key))HSEG.set(key,[]);HSEG.get(key).push(seg)}}})})();
