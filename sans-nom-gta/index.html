@@ -9150,6 +9150,93 @@ function nanGuard(){let fixed=0;const fx=(o,k,v)=>{if(o&&k in o&&o[k]!=null&&!fi
   if(fixed){NG.n+=fixed;console.warn('garde-fou : '+fixed+' valeur(s) invalide(s) corrigée(s)')}}
 {const _lpN=loop3;loop3=function(){try{if(S&&T3)nanGuard()}catch(e){}_lpN();try{if(S&&T3)nanGuard()}catch(e){}}}
 
+/* ===================== SONS DU PISTOLET 9 MM =====================
+   Le pistolet de départ a ses propres sons, fabriqués en temps réel (Web Audio, aucun fichier) :
+   - tir avec silencieux : « toup » sourd et bouffée de gaz, claquement métallique de la culasse qui recule
+     puis revient, douille qui rebondit au sol (2 ou 3 rebonds) ;
+   - tir sans silencieux : claquement sec, souffle, grondement grave, légère saturation, écho des façades dehors
+     ou réverbération courte dans un intérieur ;
+   - rechargement calé sur l'animation : bouton, chargeur qui glisse et tombe, nouveau chargeur qui frotte puis
+     se verrouille, culasse tirée puis relâchée ;
+   - clic du chien à vide, et bruit d'étui quand on dégaine ou range l'arme.
+   Chaque tir varie légèrement (hauteur, timbre, volume) pour ne jamais sonner deux fois pareil.
+   Tout le son est dans cet objet : le jeu appelle seulement pgFire / pgReload / pgDry / pgDraw. */
+const PGUN={k:1,ac:null,out:null,rev:null,revG:null,revK:null,live:[],rl:null,cap:false,fired:false,dry:false,lastW:null,lastDry:0};
+const PG_W='pistolet';
+function pgOn(){return!!(SND.on&&SND.ac)&&pgInit()}
+function pgInit(){const ac=SND.ac;if(!ac)return false;if(PGUN.ac===ac)return true;PGUN.ac=ac;
+  const comp=ac.createDynamicsCompressor();comp.threshold.value=-6;comp.knee.value=6;comp.ratio.value=4;comp.attack.value=.001;comp.release.value=.15;comp.connect(ac.destination);
+  PGUN.out=ac.createGain();PGUN.out.gain.value=1;PGUN.out.connect(comp);
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;PGUN.rev=ac.createConvolver();PGUN.revG=ac.createGain();PGUN.revG.gain.value=.3;
+  PGUN.revIn=ac.createGain();PGUN.revIn.connect(lp).connect(PGUN.rev).connect(PGUN.revG).connect(comp);
+  const sh=ac.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(x*2.6)/Math.tanh(2.6)}sh.curve=cv;sh.oversample='2x';PGUN.drive=sh;sh.connect(PGUN.out);
+  pgRoom(true);return true}
+/* acoustique : échos de façades dehors, réverbération courte et dense dedans */
+function pgIR(out){const ac=PGUN.ac,sr=ac.sampleRate,len=out?1.8:.75;const b=ac.createBuffer(2,Math.floor(sr*len),sr);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){const t=i/sr;let v=(Math.random()*2-1)*Math.pow(1-t/len,out?4:2.4)*(out?.35:.7);
+      if(out)for(const e of[.085,.16,.29,.47,.71])if(Math.abs(t-e-c*.006)<.005)v+=(Math.random()*2-1)*.8*(1-e);
+      if(t<.004)v*=t/.004;d[i]=v}}return b}
+function pgRoom(force){const out=!!(T3.world3&&T3.outdoor!==false&&loc(P().loc).type==='rue');if(!force&&out===PGUN.revK)return;PGUN.revK=out;PGUN.rev.buffer=pgIR(out);PGUN.revG.gain.value=out?.32:.42}
+/* briques de base */
+const pgR=(a,b)=>a+Math.random()*(b-a);
+function pgKeep(n,t1){PGUN.live.push({n,t1});if(PGUN.live.length>160)PGUN.live=PGUN.live.filter(x=>x.t1>PGUN.ac.currentTime)}
+function pgEnv(g,t,a,peak,dur){peak*=PGUN.k;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dur)}
+function pgNoise(t,{dur,type='bandpass',f=1000,f2,q=1,peak=.5,a=.001,dest,rev=0,tag}){const ac=PGUN.ac;const s=ac.createBufferSource();s.buffer=SND.nb;s.playbackRate.value=pgR(.9,1.1);
+  const fl=ac.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+a+dur);fl.Q.value=q;const g=ac.createGain();pgEnv(g,t,a,peak,dur);
+  s.connect(fl).connect(g).connect(dest||PGUN.out);if(rev){const r=ac.createGain();r.gain.value=rev;g.connect(r).connect(PGUN.revIn)}
+  const off=Math.random()*1.5;s.start(t,off);s.stop(t+a+dur+.02);pgKeep(s,t+a+dur);if(tag)tag.push(s)}
+function pgTone(t,{type='sine',f,f2,dur,peak=.4,a=.001,dest,rev=0,tag}){const ac=PGUN.ac;const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+a+dur);
+  const g=ac.createGain();pgEnv(g,t,a,peak,dur);o.connect(g).connect(dest||PGUN.out);if(rev){const r=ac.createGain();r.gain.value=rev;g.connect(r).connect(PGUN.revIn)}o.start(t);o.stop(t+a+dur+.02);pgKeep(o,t+a+dur);if(tag)tag.push(o)}
+/* résonance métallique : quelques partiels inharmoniques qui s'éteignent vite */
+function pgMetal(t,freqs,{decay=.08,peak=.15,rev=0,tag}={}){const k=pgR(.96,1.04);freqs.forEach((f,i)=>pgTone(t,{type:'sine',f:f*k,dur:decay*(1-i*.12),peak:peak/(1+i*.6),rev,tag}))}
+function pgClick(t,f,peak,o={}){pgNoise(t,{dur:.012,type:'bandpass',f,q:2.5,peak,rev:o.rev||0,tag:o.tag});pgMetal(t,[f*.55,f*.82,f*1.27],{decay:o.decay||.045,peak:peak*.5,rev:o.rev||0,tag:o.tag})}
+/* ---------- tir ---------- */
+function pgCasing(t){const out=PGUN.revK;const v=pgR(.95,1.06);const base=[3900,6100,8700,11400].map(f=>f*v);const d=out?.06:.11;
+  let tt=t,g=out?.022:.032;for(let i=0;i<3;i++){pgMetal(tt,base,{decay:d*(1-i*.2),peak:g,rev:out?.05:.15});pgNoise(tt,{dur:.008,type:'highpass',f:5000,peak:g*.6});tt+=pgR(.07,.14)*(1-i*.25);g*=pgR(.35,.55)}}
+function pgFire(sil){if(!pgOn())return;pgRoom();const ac=PGUN.ac,t=ac.currentTime+.004,v=pgR(.94,1.06),lv=pgR(.88,1.05);
+  if(sil){/* « toup » sourd + bouffée de gaz */
+    pgNoise(t,{dur:.1,type:'bandpass',f:720*v,f2:380,q:.9,peak:1.1*lv,rev:.16});pgNoise(t,{dur:.035,type:'highpass',f:2600*v,peak:.34*lv});
+    pgTone(t,{f:150*v,f2:52,dur:.09,peak:.95*lv});
+    /* culasse : recul puis retour, très présents sur une arme silencieuse */
+    pgClick(t+.007,4300*v,.42*lv,{rev:.08});pgClick(t+.034,3400*v,.32*lv,{rev:.08,decay:.06});pgNoise(t+.012,{dur:.02,type:'bandpass',f:2400,q:1.5,peak:.08})}
+  else{/* claquement sec, souffle saturé, grondement, écho */
+    pgNoise(t,{dur:.005,type:'highpass',f:1500,peak:1*lv,rev:.9});
+    pgNoise(t,{dur:.17,type:'lowpass',f:3400*v,f2:700,q:.7,peak:1.2*lv,dest:PGUN.drive,rev:.8});
+    pgNoise(t+.002,{dur:.35,type:'lowpass',f:900,f2:200,q:.5,peak:.3*lv,rev:.5});
+    pgTone(t,{f:115*v,f2:36,dur:.26,peak:1.1*lv,dest:PGUN.drive});pgTone(t,{type:'triangle',f:68*v,f2:30,dur:.3,peak:.35*lv});
+    pgClick(t+.01,3600*v,.18*lv);pgClick(t+.04,3000*v,.14*lv)}
+  pgCasing(t+pgR(.42,.62))}
+/* ---------- rechargement (1,8 s, calé sur l'animation) ---------- */
+function pgReload(){if(!pgOn())return;pgRoom();const ac=PGUN.ac,t0=ac.currentTime+.01,tag=[];const at=s=>t0+s;PGUN.k=.2;try{
+  pgNoise(at(.04),{dur:.22,type:'bandpass',f:1100,q:.6,peak:.04,a:.06,tag});                             // vêtement, l'arme bascule
+  pgClick(at(.30),3300,.13,{tag});                                                                    // bouton de chargeur
+  pgNoise(at(.42),{dur:.15,type:'bandpass',f:2600,f2:1500,q:3,peak:.08,a:.01,tag});pgMetal(at(.43),[1900,3100,4400],{decay:.07,peak:.06,tag}); // le chargeur glisse
+  pgNoise(at(.80),{dur:.07,type:'lowpass',f:700,peak:.11,tag});pgMetal(at(.80),[950,1600,2700,3800],{decay:.11,peak:.06,rev:.1,tag});  // il tombe au sol
+  pgMetal(at(.93),[1100,1900],{decay:.06,peak:.025,tag});                                             // petit rebond
+  pgNoise(at(.96),{dur:.11,type:'bandpass',f:1900,f2:3200,q:2.2,peak:.07,a:.02,tag});                 // le nouveau frotte dans le puits
+  pgClick(at(1.08),2500,.26,{tag,decay:.06});pgTone(at(1.08),{f:190,f2:90,dur:.05,peak:.18,tag});     // verrouillé
+  pgNoise(at(1.36),{dur:.09,type:'bandpass',f:3200,f2:2400,q:1.6,peak:.1,a:.01,tag});pgMetal(at(1.37),[2600,4100],{decay:.04,peak:.05,tag}); // culasse tirée
+  pgClick(at(1.50),3900,.3,{tag,decay:.07});pgMetal(at(1.50),[2100,3300,4800,6200],{decay:.08,peak:.16,rev:.08,tag});pgTone(at(1.50),{f:230,f2:110,dur:.04,peak:.13,tag}); // relâchée
+  pgNoise(at(1.62),{dur:.18,type:'bandpass',f:1000,q:.6,peak:.03,a:.05,tag});
+  }finally{PGUN.k=1}PGUN.rl={tag,t1:at(1.8)}}
+function pgCancel(){const r=PGUN.rl;if(!r)return;PGUN.rl=null;const now=PGUN.ac?PGUN.ac.currentTime:0;for(const n of r.tag){try{n.stop(now+.01)}catch(e){}}}
+/* ---------- clic à vide, dégainer, ranger ---------- */
+function pgDry(){if(!pgOn())return;const now=performance.now();if(now-PGUN.lastDry<180)return;PGUN.lastDry=now;const t=PGUN.ac.currentTime+.003;pgClick(t,5200,.45,{decay:.035});pgMetal(t+.002,[2900,4500,6800],{decay:.03,peak:.2})}
+function pgDraw(){if(!pgOn())return;const t=PGUN.ac.currentTime+.01;pgNoise(t,{dur:.2,type:'bandpass',f:850,f2:1400,q:.7,peak:.07,a:.04});pgClick(t+.24,3000,.08);pgClick(t+.33,3600,.07)}
+function pgHolster(){if(!pgOn())return;const t=PGUN.ac.currentTime+.01;pgNoise(t,{dur:.22,type:'bandpass',f:1300,f2:700,q:.7,peak:.06,a:.03});pgNoise(t+.2,{dur:.05,type:'lowpass',f:500,peak:.05})}
+
+/* ---------- branchement sur le jeu ---------- */
+/* pendant un tir du pistolet, les anciens sons (bruit blanc, « whoosh », clic) sont remplacés */
+{const _sfxP=sfx;sfx=function(t){if(PGUN.cap&&(t==='shot'||t==='whoosh'||t==='click')){if(t==='click')PGUN.dry=true;else PGUN.fired=true;const on=SND.on;SND.on=false;try{return _sfxP(t)}finally{SND.on=on}}return _sfxP(t)}}
+function pgWrapShot(fn){return function(w){if(w!==PG_W||!hasW(PG_W))return fn.apply(this,arguments);PGUN.cap=true;PGUN.fired=false;PGUN.dry=false;let r;try{r=fn.apply(this,arguments)}finally{PGUN.cap=false}
+  try{if(PGUN.fired)pgFire(!!(wm(PG_W)||{}).sil);else if(PGUN.dry)pgDry()}catch(e){}return r}}
+rtSwing=pgWrapShot(rtSwing);rtSwingAir=pgWrapShot(rtSwingAir);
+{const _vr=vmReload;vmReload=function(w){if(w!==PG_W)return _vr.apply(this,arguments);PGUN.cap=true;let r;try{r=_vr.apply(this,arguments)}finally{PGUN.cap=false;PGUN.dry=false}if(r)try{pgReload()}catch(e){}return r}}
+{const _vd=vmReloadDone;vmReloadDone=function(){if(VM.w!==PG_W)return _vd.apply(this,arguments);PGUN.cap=true;try{return _vd.apply(this,arguments)}finally{PGUN.cap=false;PGUN.dry=false;PGUN.fired=false}}}
+/* rechargement interrompu (changement d'arme), dégainer / ranger */
+{const _lpP=loop3;loop3=function(){_lpP();try{if(!S||!S.p)return;if(PGUN.rl&&VM.anim!=='reload'&&PGUN.ac&&PGUN.ac.currentTime<PGUN.rl.t1-.05)pgCancel();if(PGUN.rl&&PGUN.ac&&PGUN.ac.currentTime>=PGUN.rl.t1)PGUN.rl=null;
+  const w=hasW(T3.weapon)?T3.weapon:'poings';if(PGUN.lastW!==null&&w!==PGUN.lastW){if(w===PG_W)pgDraw();else if(PGUN.lastW===PG_W)pgHolster()}PGUN.lastW=w}catch(e){}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
