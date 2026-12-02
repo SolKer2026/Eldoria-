@@ -9127,6 +9127,29 @@ function offGrid(){const p=T3.player&&T3.player.position;if(!p)return false;if(c
 {let lastO=null,lastT=0;const _lpO=loop3;loop3=function(){_lpO();try{if(!S||GT.pause||!T3.world3||!T3.player)return;const now=performance.now();if(now-lastT<1000)return;lastT=now;const o=offGrid();if(o!==lastO){lastO=o;syncChars()}
   if(o)for(const[n,c]of T3.chars){if(!c.leaving){c.lvT=0;continue}c.lvT=c.lvT||now;if(pedOnHwy(c.g.position.x,c.g.position.z)&&(!onScreen(c.g.position.x,c.g.position.z)||now-c.lvT>3000)){T3.world.remove(c.g);c.g.userData.sp.material.dispose();T3.chars.delete(n)}}}catch(e){console.error(e)}}}
 
+/* ===================== GARDE-FOU : VALEURS INVALIDES (ÉCRAN NOIR) =====================
+   Un choc violent peut produire une valeur invalide (NaN) dans la physique : elle passait aux dégâts, à l'effet
+   « coup reçu » et à l'orientation de la caméra, et l'écran restait noir pour toujours (même après le réveil à
+   l'hôpital). On bloque les dégâts invalides à la source, on remet en place une voiture dont la physique s'est
+   emballée, et on vérifie à chaque image les valeurs de caméra et d'effets : toute valeur invalide est remise à zéro. */
+const fin=v=>typeof v==='number'&&isFinite(v);
+{const _cdN=carDamage;carDamage=function(m,amt,byPlayer){if(!fin(amt))return;return _cdN(m,amt,byPlayer)}}
+const NG={last:null,n:0};
+function nanGuard(){let fixed=0;const fx=(o,k,v)=>{if(o&&k in o&&o[k]!=null&&!fin(o[k])){o[k]=v;fixed++}};
+  for(const[k,v]of[['yaw',0],['pitch',-.05],['cang',0],['cspd',0],['cvx',0],['cvz',0],['yawV',0],['yawW',0],['steer',0],['tilt',0],['pitchB',0],['shake',0],['lookOff',0],['pitchC',0],['chaseYaw',null],['tireAx',0]])fx(T3,k,v);
+  for(const k of['desat','hurt','flash','speedFx'])fx(GT,k,0);
+  const p=S&&S.p;if(p){if(!fin(p.hp)){p.hp=Math.max(1,Math.round((p.hpMax||30)*.5));fixed++}if(!fin(p.eddies)){p.eddies=0;fixed++}}
+  const pl=T3.player&&T3.player.position;if(pl&&(!fin(pl.x)||!fin(pl.z)||!fin(pl.y))){const s=(T3.spots&&T3.spots.exit)||NG.last||{x:0,z:0};pl.set(s.x,0,s.z);fixed++}
+  if(pl&&fin(pl.x)&&fin(pl.z))NG.last={x:pl.x,z:pl.z};
+  const c=T3.carMesh;if(c){const u=c.userData;if(!fin(u.hp)){u.hp=u.hpMax||60;fixed++}const q=c.position;if(!fin(q.x)||!fin(q.z)||!fin(q.y)){const s=NG.car||NG.last||{x:0,z:0};q.set(s.x,0,s.z);fixed++}else NG.car={x:q.x,z:q.z};
+    for(const k of['x','y','z'])if(!fin(c.rotation[k])){c.rotation[k]=0;fixed++}}
+  try{const b=PH&&PH.chassis;if(b){const bad=[b.position.x,b.position.y,b.position.z,b.velocity.x,b.velocity.y,b.velocity.z,b.angularVelocity.x,b.angularVelocity.y,b.angularVelocity.z,b.quaternion.x,b.quaternion.w].some(v=>!fin(v));
+    if(bad){const s=NG.car||NG.last||{x:0,z:0};b.position.set(s.x,.8,s.z);b.velocity.set(0,0,0);b.angularVelocity.set(0,0,0);b.quaternion.set(0,0,0,1);fixed++}}}catch(e){}
+  const cp=CAM3.position;if(!fin(cp.x)||!fin(cp.y)||!fin(cp.z)){const s=NG.last||{x:0,z:0};cp.set(s.x,6,s.z+8);fixed++}
+  const cq=CAM3.quaternion;if(!fin(cq.x)||!fin(cq.y)||!fin(cq.z)||!fin(cq.w)){cq.set(0,0,0,1);fixed++}
+  if(fixed){NG.n+=fixed;console.warn('garde-fou : '+fixed+' valeur(s) invalide(s) corrigée(s)')}}
+{const _lpN=loop3;loop3=function(){try{if(S&&T3)nanGuard()}catch(e){}_lpN();try{if(S&&T3)nanGuard()}catch(e){}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
