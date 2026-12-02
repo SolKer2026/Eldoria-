@@ -8967,6 +8967,132 @@ if(typeof gwRaid==='function'){const _gr=gwRaid;gwRaid=function(d,f){const r=_gr
   h+=`<div class="meta">Vendre sature un quartier : change de coin. Les gangs qui vendent le même produit font baisser les prix chez eux.</div>`;
   const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
 
+/* ===================== IMMOBILIER =====================
+   Acheter des appartements et des maisons :
+   - les appartements de l'agence (Chinatown, Las Lomas, Japantown, Financial Plaza, Oak Hills…) s'achètent aussi ;
+   - dans la rue, des portes et des maisons portent un panneau « À VENDRE » : on entre, on visite, on achète ;
+   - comptant ou à crédit (apport de 20 %, mensualités chaque semaine pendant un an), négociation possible ;
+   - un bien acheté : y habiter (plus de loyer), le mettre en location (revenus chaque semaine, mais impayés,
+     dégâts, logement vide), ou le revendre (frais d'agence 5 %). Taxe foncière chaque semaine.
+   Le marché évolue : chaque quartier a un indice de prix qui suit la criminalité, les fusillades, les départs
+   d'habitants, les grands projets, les taux d'intérêt… et la demande : acheter fait monter le quartier,
+   revendre le fait baisser. Les loyers de l'agence suivent le marché. */
+const REST=['des Lilas','Mercer','du Port','Kessler','des Acacias','Delgado','Saint-Roch','Belmont','des Tanneurs','Harbor','Okada','du Moulin','Valcourt','des Cerisiers','Hadley','Marlowe'];
+const REVAL=[9000,24000,38000,62000,130000,360000];
+const RESTASH=[3,5,7,9,13,18];
+function RE(){S.re=S.re||{idx:{},tr:{},hist:{},ev:[],props:{},loans:[],buys:{}};return S.re}
+function reIdx(d){const G=RE();if(G.idx[d]==null)G.idx[d]=1;return G.idx[d]}
+function reHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return((h>>>0)%10000)/10000}
+function reIsApt(L){return L&&L.type==='appart'&&NLX[L.id]&&!NLX[L.id].squat}
+function reBase(L){if(!L)return 0;if(L.re)return L.re.base;const X=NLX[L.id];if(!X)return 0;return Math.round((X.rent0||X.rent)*52*1.6)}
+function reVal(id){const L=S.locs[id];if(!L)return 0;const v=reBase(L)*reIdx(L.d);return Math.round(v/(v>100000?1000:100))*(v>100000?1000:100)}
+function reTrend(d){const G=RE();const h=G.hist[d];if(!h||h.length<2)return 0;return reIdx(d)/h[0]-1}
+function reTrendTxt(d){const t=reTrend(d);return t>=.02?` ▲${Math.round(t*100)} %`:t<=-.02?` ▼${Math.round(-t*100)} %`:''}
+function reOwned(id){return!!RE().props[id]}
+/* les loyers de référence de l'agence */
+function reRents(){for(const id in NLX){const X=NLX[id];if(!X||X.squat||X.rent==null)continue;if(X.rent0==null)X.rent0=X.rent;const L=S.locs[id];if(!L)continue;X.rent=Math.max(5,Math.round(X.rent0*reIdx(L.d)/5)*5)}}
+
+/* ---------- biens « à vendre » dans la rue ---------- */
+function reSaleKind(o){if(o.kind!=='home')return null;const t=cellType(o.c);return t==='villa'?'villa':t==='houses'?'maison':t==='bld'?'appart':null}
+function reForSale(o){const k=reSaleKind(o);if(!k)return false;const id=reId(o);if(reOwned(id))return true;return reHash(o.id+'|vente')<(k==='villa'?.3:.06)}
+function reId(o){return're_'+o.c.a+'_'+o.c.b+'_'+Math.round(o.x)+'_'+Math.round(o.z)}
+function reFront(o){if(o.path)return{x:o.path[0].x,z:o.path[0].z};const n=PNORM[o.side];return{x:o.x+n[0]*.95,z:o.z+n[1]*.95}}
+function reMake(o){const id=reId(o);if(S.locs[id])return S.locs[id];const k=reSaleKind(o);const f=reFront(o);const d=distAt(f.x,f.z);if(!d||!S.dist[d]||!RUE[d])return null;const dm=DMUL[d]||1;
+  const tier=k==='villa'?(dm>=1.25?5:4):k==='maison'?(dm>=1.2?3:2):(dm<.95?1:dm<1.15?2:3);const st=REST[Math.floor(reHash(id)*REST.length)];
+  const name=k==='villa'?`Villa ${st}`:k==='maison'?`Maison, allée ${st}`:`Appartement, immeuble ${st}`;
+  const desc={villa:`Une villa avec terrasse et baies vitrées. L'agent immobilier parle de « potentiel exceptionnel ».`,maison:`Une maison de quartier : un salon, deux chambres, un bout de jardin et des voisins curieux.`,appart:`Un appartement en étage, refait il y a quelques années. Les murs sont fins, mais la vue est correcte.`}[k];
+  mkLoc(id,d,'appart',name,desc,{});const L=S.locs[id];const base=Math.round(REVAL[tier]*Math.pow(dm,1.4)*(.85+reHash(id+'v')*.3));L.re={kind:k,tier,base,fx:f.x,fz:f.z};reReg(L);T3.doorSig=null;return L}
+function reReg(L){NLX[L.id]={rent:Math.round(L.re.base/85),rent0:Math.round(L.re.base/85),tier:L.re.tier,stash:RESTASH[L.re.tier],secu:L.re.tier>=4?.3:L.re.tier>=2?.7:1};if(T3.doorMap)T3.doorMap.byLoc[L.id]={x:L.re.fx,z:L.re.fz-2.6,fz:L.re.fz,re:1}}
+function reRegAll(){if(!S||!S.locs)return;for(const id in S.locs){const L=S.locs[id];if(L&&L.re)reReg(L)}reRents()}
+{const _pdR=planDoors;planDoors=function(){const hid={};if(S&&S.locs)for(const id in S.locs)if(S.locs[id]&&S.locs[id].re){hid[id]=S.locs[id];delete S.locs[id]}
+  try{return _pdR.apply(this,arguments)}finally{Object.assign(S.locs,hid);reRegAll()}}}
+{const _elR=ensureLifeLocs;ensureLifeLocs=function(){const r=_elR.apply(this,arguments);try{reRegAll()}catch(e){}return r}}
+/* panneaux « À VENDRE » / « À TOI » devant les biens */
+const RESG={live:new Map(),root:null,t:0,last:null};
+function reSign(o){const g=new THREE.Group();const f=reFront(o);const own=reOwned(reId(o));const n=PNORM[o.side];const sx=-n[1],sz=n[0];
+  g.position.set(f.x+sx*1.3,0,f.z+sz*1.3);g.rotation.y=Math.atan2(n[0],n[1]);
+  mBox(g,.1,2,.1,roofMat(0x6a5a44),0,1,0,false);const pl=new THREE.Mesh(sgeo('resign2',()=>new THREE.PlaneGeometry(2.1,.85)),signMatC(own?'À TOI':'À VENDRE',own?'#2ee6d6':'#ffd23a',false));pl.position.set(0,2.2,.06);g.add(pl);
+  const pl2=pl.clone();pl2.rotation.y=Math.PI;pl2.position.z=-.05;g.add(pl2);
+  const r=new THREE.Mesh(sgeo('bqring',()=>new THREE.RingGeometry(.55,.68,4,1,Math.PI/4)),sharedMat('rering'+(own?'o':'s'),()=>bm(own?0x2ee6d6:0xffd23a)));r.rotation.x=-Math.PI/2;r.position.set(f.x,.05,f.z);
+  return{o,g,r,f,own}}
+function reSignFree(S2){if(S2.g.parent)S2.g.parent.remove(S2.g);if(S2.r.parent)S2.r.parent.remove(S2.r)}
+function reSignsTick(){if(RESG.root!==T3.wroot){for(const s2 of RESG.live.values())reSignFree(s2);RESG.live.clear();RESG.root=T3.wroot}if(!T3.world3||!RESG.root)return;const pl=T3.player.position;
+  const nowT=performance.now();if(nowT-(RESG.lt||0)>700){RESG.lt=nowT;const c0=cellXZ(pl.x,pl.z)||(()=>{for(const row of CELLS)for(const c of row)if(c&&Math.abs(c.cx-pl.x)<40&&Math.abs(c.cz-pl.z)<40)return c;return null})();
+    const keep=new Set();if(c0)for(let da=-2;da<=2;da++)for(let db=-2;db<=2;db++){const c=cellAt(c0.a+da,c0.b+db);if(!c)continue;for(const o of poiOf(c)){if(!reForSale(o))continue;const f=reFront(o);if(Math.hypot(f.x-pl.x,f.z-pl.z)>90)continue;keep.add(o.id);
+      const cur=RESG.live.get(o.id);const own=reOwned(reId(o));if(cur&&cur.own!==own){reSignFree(cur);RESG.live.delete(o.id)}if(!RESG.live.has(o.id)){const s2=reSign(o);RESG.root.add(s2.g);RESG.root.add(s2.r);RESG.live.set(o.id,s2)}}}
+    for(const[k,s2]of RESG.live)if(!keep.has(k)){reSignFree(s2);RESG.live.delete(k)}}
+  let hit=null;for(const s2 of RESG.live.values()){s2.r.rotation.z+=.012;if(Math.hypot(s2.f.x-pl.x,s2.f.z-pl.z)<.85){hit=s2.o;break}}
+  if(hit&&hit!==RESG.last&&T3.cool<=0&&!T3.drive&&!T3.ride&&!SHEET&&TAB==='scene'){RESG.last=hit;reEnter(hit)}else if(!hit)RESG.last=null}
+function reEnter(o){const id=reId(o);const P0=RE().props[id];if(P0&&P0.mode==='rent'&&P0.tenant){showToast(`<b>${esc((S.locs[id]||{}).name||'Ton bien')}</b><br>Occupé par ton locataire, ${esc(P0.tenant)}.`,3500);return}
+  const L=reMake(o);if(!L){showToast(`Pas de visite possible ici.`);return}enterLoc(L.id)}
+{const _lpR=loop3;loop3=function(){_lpR();try{if(S&&!GT.pause&&T3.player)reSignsTick()}catch(e){console.error(e)}}}
+
+/* ---------- acheter, habiter, louer, revendre ---------- */
+function reCanLoan(){const p=P();return(!!p.job||(S.biz&&Object.keys(S.biz).length>0)||p.rep>=30)&&recPts()<=8}
+function reBuy(L,price,loan){const p=P(),G=RE();const down=loan?Math.round(price*.2):price;if(p.eddies<down)return;p.eddies-=down;pass(60);
+  G.props[L.id]={buy:price,day:dayN(),mode:'empty',tenant:null};if(loan){const amt=price-down;G.loans.push({id:L.id,left:52,pay:Math.round(amt*1.18/52),miss:0})}
+  if(p.home===L.id){p.rent=0;log(`Tu rachètes le logement que tu louais. Fini le loyer.`,'good')}
+  G.buys[L.d]=(G.buys[L.d]||0)+1;G.idx[L.d]=Math.min(2,reIdx(L.d)*1.02);
+  log(`Tu signes chez le notaire. ${L.name} est à toi${loan?` (apport ${down} $, puis ${G.loans[G.loans.length-1].pay} $ par semaine pendant un an)`:` pour ${price} $`}.`,'good');ev(`Tu achètes ${L.name}.`,{player:true,d:L.d,kind:'perso',pub:false});vib(80)}
+function reSell(L){const p=P(),G=RE();const v=Math.round(reVal(L.id)*.95);let net=v;const ln=G.loans.find(l=>l.id===L.id);if(ln){const due=ln.left*ln.pay;net-=due;G.loans=G.loans.filter(l=>l!==ln)}
+  p.eddies+=net;const P0=G.props[L.id];delete G.props[L.id];G.idx[L.d]=Math.max(.5,reIdx(L.d)*.985);pass(60);
+  if(p.home===L.id){for(const k in p.stash)p.inv[k]=(p.inv[k]||0)+p.stash[k];p.eddies+=p.stashE;p.stash={};p.stashE=0;p.home=null;log(`Tu vides les lieux avant la remise des clés.`,'warn')}
+  const gain=v-(P0?P0.buy:v);log(`Vendu ${v} $ (frais d'agence déduits)${ln?`, crédit soldé`:''}. ${gain>=0?`Plus-value : +${gain} $.`:`Moins-value : ${gain} $.`}`,gain>=0?'good':'warn');ev(`Tu revends ${L.name}.`,{player:true,d:L.d,kind:'perso',pub:false})}
+function reMoveIn(L){const p=P();const old=p.home&&p.home!==L.id?loc(p.home):null;const P0=RE().props[L.id];
+  if(old&&reOwned(old.id))RE().props[old.id].mode='empty';p.home=L.id;p.rent=0;p.rentDue=dayN()+7;P0.mode='live';P0.tenant=null;pass(60);
+  log(`${old?`Tu quittes ${old.name}. `:''}Tu emménages chez toi, ${L.name}. Plus de loyer à payer.`,'good');ev(`Tu emménages dans ta propriété : ${L.name}.`,{player:true,d:L.d,kind:'perso',pub:false});T3.key=null}
+function reChoices(out,L){const p=P(),G=RE();if(!(L.re||reIsApt(L)))return;const id=L.id;const v=reVal(id);const own=G.props[id];const tr=reTrendTxt(L.d);
+  if(L.re)for(let i=out.length-1;i>=0;i--)if(out[i]&&/^Louer :/.test(out[i].label))out.splice(i,1);
+  if(!own){const neg=G.neg&&G.neg[id];const price=neg&&neg.day>=dayN()-7?neg.price:v;const lk=WS.st>0;
+    addC(out,'Immobilier',`Acheter comptant : ${price} $${tr}`,()=>reBuy(L,price,false),{lk:p.eddies<price||lk,why:lk?`pas de transaction avec la police aux trousses`:`${price} $`,rq:`marché de ${S.dist[L.d].name} : indice ${Math.round(reIdx(L.d)*100)}`});
+    const down=Math.round(price*.2),pay=Math.round((price-down)*1.18/52);addC(out,'Immobilier',`Acheter à crédit : apport ${down} $, puis ${pay} $ par semaine pendant un an`,()=>reBuy(L,price,true),{lk:!reCanLoan()||p.eddies<down||lk,why:!reCanLoan()?`la banque veut un emploi (ou une affaire, ou de la réputation) et un casier léger`:lk?`pas de transaction avec la police aux trousses`:`${down} $ d'apport`,rq:`taux 18 % · 3 mensualités ratées = saisie`});
+    if(!(neg&&neg.day>=dayN()-7))addC(out,'Immobilier',`Négocier le prix avec l'agent`,()=>{pass(20);G.neg=G.neg||{};const r=test('COOL','baratin',13);const k=r.crit?.88:r.ok?.93:r.part?.97:1;G.neg[id]={day:dayN(),price:Math.round(v*k/100)*100};log(k<1?`L'agent soupire, passe un coup de fil… et baisse le prix à ${G.neg[id].price} $.`:`« C'est le prix du marché, monsieur-dame. » Il ne bouge pas.`,k<1?'good':'dim')},{rq:`Baratin DD 13 · une fois par semaine`});
+    return}
+  const gain=v-own.buy;addC(out,'Immobilier',`Ton bien vaut ${v} $ (${gain>=0?'+':''}${gain} $ depuis l'achat)${tr}`,()=>{},{lk:true,why:''});
+  if(p.home!==id)addC(out,'Immobilier',`Emménager ici (plus de loyer)`,()=>reMoveIn(L),{lk:own.mode==='rent'&&!!own.tenant,why:`un locataire occupe les lieux`});
+  if(p.home!==id){if(own.mode!=='rent')addC(out,'Immobilier',`Mettre en location (~${Math.round((NLX[id].rent0||NLX[id].rent)*reIdx(L.d)*.9)} $ par semaine)`,()=>{own.mode='rent';own.tenant=null;log(`Tu confies le bien à une agence. Elle cherche un locataire.`,'good')},{rq:`plus le quartier est demandé, plus vite on trouve`});
+    else addC(out,'Immobilier',`Arrêter la location${own.tenant?` (préavis à ${own.tenant})`:''}`,()=>{own.mode='empty';if(own.tenant)sms(own.tenant,`Bon, je pars. Tu peux garder la caution, l'appart était humide.`);own.tenant=null;log(`Le bien est de nouveau libre.`,'dim')})}
+  addC(out,'Immobilier',`Revendre : ${Math.round(v*.95)} $ (frais d'agence 5 %)${G.loans.some(l=>l.id===id)?` · le crédit sera soldé`:''}`,()=>reSell(L),{danger:true})}
+{const _bcR=buildChoices;buildChoices=function(){const out=_bcR();try{if(!S||S.fight||S.enc)return out;reChoices(out,loc(P().loc))}catch(e){console.error(e)}return out}}
+
+/* ---------- le marché, chaque jour ---------- */
+const REEVT=[{d:1,sh:.2,txt:`Grand projet de ligne de métro à {d} : les promoteurs s'arrachent les immeubles.`},{d:1,sh:.18,txt:`Des start-up s'installent à {d}. Les loyers flambent.`},{d:1,sh:-.15,txt:`Scandale à {d} : un promoteur a construit sans permis, les acheteurs fuient.`},
+  {sh:-.08,txt:`Hausse des taux d'intérêt : les banques prêtent moins, le marché se refroidit.`},{sh:.06,txt:`Baisse des taux : les acheteurs reviennent, les prix repartent.`},{d:1,sh:-.12,txt:`Une usine chimique fuit près de {d}. Personne ne veut y vivre.`}];
+function reDaily(){const G=RE(),p=P(),day=dayN();G.ev=G.ev.filter(e=>e.until>=day);
+  if(G.ev.length<2&&R()<.08){const T=pick(REEVT);const e={sh:T.sh,until:day+ri(14,35)};const ds=Object.keys(S.dist).filter(d=>RUE[d]);if(T.d)e.d=pick(ds);e.txt=T.txt.replace('{d}',e.d?S.dist[e.d].name:'');G.ev.push(e);sms(`Agence Horizon Immo`,e.txt)}
+  for(const d in S.dist){if(!RUE[d])continue;const D=S.dist[d];const recent=S.events.filter(e=>e.d===d&&day-e.day<=3&&['clash','police','mort','turf'].includes(e.kind)).length;
+    let tg=1+(50-D.crime)/300-recent*.03+Math.min(.15,(G.buys[d]||0)*.03)+clamp((D.popDelta||0)/4000,-.05,.05);for(const e of G.ev)if(e.until>=day&&(!e.d||e.d===d))tg+=e.sh;tg=clamp(tg,.6,1.7);
+    const i=reIdx(d);G.tr[d]=(G.tr[d]||0)*.85+(tg-i)*.02+(R()-.5)*.003;G.idx[d]=clamp(i+G.tr[d],.5,2);
+    const h=G.hist[d]=G.hist[d]||[];h.push(G.idx[d]);if(h.length>8)h.shift()}
+  for(const d in G.buys)G.buys[d]*=.97;
+  reRents();
+  /* tes biens */
+  for(const id in G.props){const P0=G.props[id],L=S.locs[id];if(!L){delete G.props[id];continue}const v=reVal(id);
+    if(P0.mode==='rent'&&!P0.tenant&&R()<.18*reIdx(L.d)){P0.tenant=pick(R()<.5?PRE_F:PRE_M);sms(`Agence Horizon Immo`,`Locataire trouvé pour ${L.name} : ${P0.tenant}. Premier loyer en fin de semaine.`)}
+    if(day%7===0){p.eddies-=Math.round(v*.0008);
+      if(P0.mode==='rent'&&P0.tenant){const r=Math.round((NLX[id].rent0||NLX[id].rent)*reIdx(L.d)*.9);const x=R();
+        if(x<.06)sms(P0.tenant,`Désolé pour le loyer, je suis un peu juste cette semaine…`);
+        else if(x<.09){const c=Math.round(v*.03);p.eddies-=c;p.eddies+=r;sms(`Agence Horizon Immo`,`${L.name} : loyer encaissé (${r} $), mais dégâts des eaux à réparer (${c} $).`)}
+        else if(x<.12){P0.tenant=null;sms(`Agence Horizon Immo`,`Ton locataire a quitté ${L.name}. On cherche quelqu'un d'autre.`)}
+        else{p.eddies+=r;sms(`Agence Horizon Immo`,`${L.name} : loyer encaissé, ${r} $.`)}}}}
+  /* crédits */
+  if(day%7===0)for(const ln of G.loans.slice()){const L=S.locs[ln.id];if(!L||!G.props[ln.id]){G.loans=G.loans.filter(x=>x!==ln);continue}
+    if(p.eddies>=ln.pay){p.eddies-=ln.pay;ln.left--;ln.miss=0;if(ln.left<=0){G.loans=G.loans.filter(x=>x!==ln);sms(`Banque Meridian`,`Félicitations : le crédit de ${L.name} est entièrement remboursé.`)}}
+    else{ln.miss++;sms(`Banque Meridian`,ln.miss>=3?`Trois échéances impayées. ${L.name} est saisi.`:`Échéance impayée pour ${L.name} (${ln.pay} $). ${3-ln.miss} avertissement${3-ln.miss>1?'s':''} avant saisie.`);
+      if(ln.miss>=3){delete G.props[ln.id];G.loans=G.loans.filter(x=>x!==ln);if(p.home===ln.id){p.home=null;p.stash={};p.stashE=0}ev(`La banque saisit ${L.name}.`,{player:true,d:L.d,kind:'perso',pub:false})}}}}
+{const _dR=daily;daily=function(){_dR();try{reDaily()}catch(e){console.error(e)}}}
+
+/* ---------- l'immobilier dans le téléphone ---------- */
+{const _rtR=renderTel;renderTel=function(){_rtR();try{const G=RE(),day=dayN();let h=`<h3>Immobilier</h3>`;const ids=Object.keys(G.props).filter(id=>S.locs[id]);
+  if(ids.length){let tot=0;h+=ids.map(id=>{const P0=G.props[id],L=S.locs[id],v=reVal(id);tot+=v;const g=v-P0.buy;const st=P().home===id?'ta résidence':P0.mode==='rent'?(P0.tenant?`loué à ${esc(P0.tenant)}`:'en recherche de locataire'):'vide';
+      return`<div class="kv"><span>${esc(L.name)} · ${esc(S.dist[L.d].name)}</span><span>${v} $ <span style="color:${g>=0?'#2ee68a':'#ff6a6a'}">${g>=0?'+':''}${g}</span> · ${st}</span></div>`}).join('');h+=`<div class="meta">Patrimoine : ${tot} $</div>`}
+  else h+=`<div class="meta">Tu ne possèdes rien. Cherche les panneaux « À VENDRE » sur les portes, ou rachète un appartement de l'agence.</div>`;
+  for(const ln of G.loans){const L=S.locs[ln.id];if(L)h+=`<div class="meta">Crédit ${esc(L.name)} : ${ln.pay} $ par semaine, encore ${ln.left} semaine${ln.left>1?'s':''}${ln.miss?` · ${ln.miss} impayé${ln.miss>1?'s':''} !`:''}</div>`}
+  for(const e of G.ev.filter(e=>e.until>=day))h+=`<div class="card"><span class="meta">jusqu'au jour ${e.until}</span><div>${esc(e.txt)}</div></div>`;
+  const ds=Object.keys(S.dist).filter(d=>RUE[d]).sort((a,b)=>reTrend(b)-reTrend(a));const row=d=>`<div class="kv"><span>${esc(S.dist[d].name)}</span><span>indice ${Math.round(reIdx(d)*100)}${reTrendTxt(d)}</span></div>`;
+  h+=`<div class="meta" style="margin-top:6px">Quartiers en hausse :</div>`+ds.slice(0,3).map(row).join('')+`<div class="meta">En baisse :</div>`+ds.slice(-3).reverse().map(row).join('');
+  const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
