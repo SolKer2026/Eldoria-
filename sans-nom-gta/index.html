@@ -8830,6 +8830,143 @@ function gwTickE(E,dt){const D=S.dist[E.d];
   const evs=S.events.filter(e=>['clash','police','turf','provoc'].includes(e.kind)&&day-e.day<=3).slice(-4).reverse();if(evs.length)h+=evs.map(e=>`<div class="meta">${esc(e.text||'')}</div>`).join('');
   const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
 
+/* ===================== TRAFIC DE DROGUE =====================
+   Fabrication : culture d'herbe chez toi (placard de culture, 4 jours, soins quotidiens = qualité),
+   labo clandestin pour le crystal et la presse pour les pilules (jet de Technique : qualité, rendement,
+   et parfois l'accident), achat en gros de poudre auprès d'un gang, coupe (plus de quantité, moins de qualité).
+   Revente : dans la rue / les bars / les clubs, commandes de clients réguliers par SMS, vente en gros aux gangs,
+   petits revendeurs qui écoulent ta marchandise chaque nuit dans leur quartier.
+   L'offre fait la demande : chaque quartier a sa demande par produit (quartiers riches : poudre, clubs : pilules,
+   quartiers durs : crystal, campus : herbe). Vendre sature le quartier et fait baisser le prix, la demande
+   remonte avec le temps, les gangs qui vendent le même produit font de la concurrence, une descente de police
+   chez eux crée une pénurie, et des événements (saisie au port, festival, overdoses…) secouent les prix. */
+const DRG={herbe:{n:`Sachet d'herbe`,p:12,u:['sachet','sachets']},glitter:{n:`Dose de crystal`,p:45,u:['dose','doses']},pilules:{n:`Pilule « Néon »`,p:25,u:['pilule','pilules']},poudre:{n:`Gramme de poudre`,p:80,u:['gramme','grammes']}};
+const DRGK=Object.keys(DRG);
+const GSPEC={scavs:'herbe',maelstrom:'glitter',tyger:'pilules',valentinos:'poudre'};
+for(const k of DRGK)defIt(k,{n:DRG[k].n,k:'Drogue',p:DRG[k].p,cap:40,stack:1});
+const DEQ={placard:{n:`Placard de culture`,p:450,cap:2,desc:`cultive de l'herbe chez toi (4 jours)`},labo:{n:`Matériel de labo clandestin`,p:1800,cap:1,desc:`fabrique du crystal chez toi`},presse:{n:`Presse à pilules`,p:900,cap:1,desc:`fabrique des pilules (avec des précurseurs)`},
+  graines:{n:`Graines sélectionnées`,p:40,cap:10,stack:1,desc:`pour une culture`},engrais:{n:`Engrais et terreau`,p:25,cap:10,stack:1,desc:`pour une culture`},precurseurs:{n:`Précurseurs chimiques`,p:300,cap:6,stack:1,desc:`une fournée de labo`},coupe:{n:`Produit de coupe`,p:20,cap:12,stack:1,desc:`+50 % de marchandise, qualité −1`}};
+for(const k in DEQ)defIt(k,{n:DEQ[k].n,k:'Marché noir',p:DEQ[k].p,cap:DEQ[k].cap,stack:DEQ[k].stack||0,desc:DEQ[k].desc});
+for(const k of['herbe','pilules','poudre','precurseurs'])if(!ILLEGAL.includes(k))ILLEGAL.push(k);
+{const add=(id,its)=>{if(SHOPX[id])for(const i of its)if(!SHOPX[id].items.includes(i))SHOPX[id].items.push(i)};
+  add('kabuki_marche',['graines','placard','coupe']);add('pac_marche',['graines','placard','precurseurs','labo','coupe']);add('dog_marche',['precurseurs','labo','presse','coupe','placard']);add('jap_marche',['graines']);
+  add('santo_super',['engrais']);add('lchina_konbini',['engrais']);if(BQT&&BQT['SUPÉRETTE'])BQT['SUPÉRETTE'].items.push('engrais')}
+
+/* ---------- état et demande ---------- */
+function DS(){S.drug=S.drug||{dem:{},q:{},grow:null,crew:[],orders:[],ev:[],rep:0,made:{},labT:-99};return S.drug}
+function dBase(d,k){const D=S.dist[d];if(!D)return 1;const rich=DMUL[d]||1;const clubs=Object.values(S.locs).filter(l=>l.d===d&&(l.type==='club'||l.type==='bar')).length;
+  let b={herbe:1+(d==='cb_univ'||d==='laguna'?.4:0),glitter:.45+D.crime/90,pilules:.65+clubs*.15,poudre:.5+(rich-1)*2.4+clubs*.05}[k];
+  const g=Object.keys(GSPEC).find(f=>GSPEC[f]===k);if(g&&(!window.gangAlive||gangAlive(g)))b*=1-.4*Math.min(1,(D.ctrl[g]||0)*1.6);return clamp(b,.35,1.8)}
+function dDem(d,k){const G=DS();G.dem[d]=G.dem[d]||{};if(G.dem[d][k]==null)G.dem[d][k]=dBase(d,k);return G.dem[d][k]}
+function dBump(d,k,v){const G=DS();dDem(d,k);G.dem[d][k]=clamp(G.dem[d][k]+v,.2,2.2)}
+function dEv(d,k){let m=1;for(const e of DS().ev){if(e.until<dayN())continue;if(e.d&&e.d!==d)continue;if(e.k&&e.k!==k)continue;m*=e.mul}return m}
+function dHot(d){return DS().ev.some(e=>e.until>=dayN()&&e.hot&&e.d===d)}
+function dQ(k){const q=DS().q[k];return q==null?3:q}
+function dAdd(k,n,q){const p=P(),G=DS();const have=p.inv[k]||0;G.q[k]=have>0?(dQ(k)*have+q*n)/(have+n):q;p.inv[k]=have+n;G.made[k]=1}
+function dPrice(d,k,L,unit){const h=hour();let pr=DRG[k].p*dDem(d,k)*dEv(d,k)*(.6+.1*dQ(k))*((h>=21||h<4)?1.12:1)*Math.sqrt(DMUL[d]||1);
+  if(L&&L.type==='club'&&(k==='pilules'||k==='poudre'))pr*=1.3;if(L&&L.type==='bar'&&k==='herbe')pr*=1.1;return Math.max(2,Math.round(pr*(unit||1)))}
+function dTrend(d,k){const r=dDem(d,k)*dEv(d,k)/dBase(d,k);return r>=1.12?` ▲`:r<=.85?` ▼`:''}
+function qStars(q){return'★'.repeat(Math.round(q))+'☆'.repeat(5-Math.round(q))}
+
+/* ---------- vente dans la rue ---------- */
+function dealStreet(k,L){const p=P(),G=DS(),d=L.d,D=S.dist[d];if(!p.inv[k])return;pass(30);
+  const crowd=npcsHere().length;const dd=11+Math.round((D.police||0)/20)+(p.heat>50?2:0)+(dHot(d)?3:0);const r=test('COOL','rue',dd,crowd>=3?[[`Foule`,1]]:[]);
+  if(r.ok||r.part){const dem=dDem(d,k)*dEv(d,k);let n=r.part?1:ri(2,4)+(r.crit?2:0);if(dem<.5)n=Math.min(n,1);n=Math.min(n,p.inv[k]);const pr=dPrice(d,k,L);
+    p.inv[k]-=n;if(!p.inv[k])delete p.inv[k];p.eddies+=n*pr;dBump(d,k,-n*.035*(dQ(k)<=2?1.6:1));G.rep+=n;
+    log(`${n} ${DRG[k].u[n>1?1:0]} écoulé${n>1?'s':''} à ${pr} $ : +${n*pr} $.${dem<.5?` Le quartier est saturé, les clients se font rares.`:dQ(k)<=2?` « Ta came est merdique », grogne un client.`:''}`,'good');
+    const e=ev(`Tu deales à ${L.name}.`,{player:true,d,kind:'deal',pub:false});addCrime(d,1,e);p.heat=Math.min(100,p.heat+(r.part?6:2));
+    const tg=topGang(d);if(tg&&tg!=='pg'&&S.frep[tg]<30&&R()<(GSPEC[tg]===k?.45:.2)){S.frep[tg]=Math.max(-100,S.frep[tg]-8);ev(`Les ${FN(tg)} repèrent un dealer indépendant à ${D.name}.`,{d,causes:[e],kind:'gang',gos:`Y a un nouveau dealer à ${D.name}. Les ${FN(tg)} vont pas aimer.`});
+      const goon=npcsHere().find(n=>n.fac===tg&&!n.ko);if(goon&&S.frep[tg]<0&&R()<.5){promote(goon);goon.met=true;S.enc={type:'gang',n:goon.id};log(`${nm(goon)} (${FN(tg)}) t'attrape par le col. « Tu vends ta merde sur NOTRE trottoir ? »`,'bad');vib([80,40,80])}
+      else log(`Un guetteur des ${FN(tg)} t'a vu.${GSPEC[tg]===k?` Tu vends le même produit qu'eux : ils n'aiment pas la concurrence.`:''}`,'warn')}}
+  else if(r.g==='fumble'||R()<.3){p.heat=Math.min(100,p.heat+18);log(`Ton client était un flic en civil. Tu t'enfuis de justesse.`,'bad')}else log(`Personne ne mord. Les clients se méfient de toi.`,'dim')}
+
+/* ---------- fabrication (chez toi) ---------- */
+function labRun(kind){const p=P(),G=DS();useItem('precurseurs');pass(kind==='glitter'?360:240);G.labT=dayN();const r=test('TECH','bidouille',kind==='glitter'?13:11);
+  if(r.g==='fumble'){p.hp=Math.max(1,p.hp-15);p.heat=Math.min(100,p.heat+25);const e=ev(`Une explosion dans un appartement de ${S.dist[loc(p.home).d].name} : les pompiers parlent d'un « laboratoire ».`,{d:loc(p.home).d,kind:'flav',gos:`Paraît qu'un apprenti chimiste a fait sauter sa cuisine.`});
+    if(R()<.25&&p.inv.labo){delete p.inv.labo;log(`BOUM. Une flamme verte, la fenêtre explose. Ton matériel est fichu, tu as des brûlures et les voisins appellent les pompiers.`,'bad')}else log(`Une fumée toxique envahit l'appartement. Fournée perdue, brûlures, et les voisins ont senti l'odeur.`,'bad');return}
+  const q=r.crit?5:r.ok?(r.m>=3?4:3):r.part?2:1;const n=kind==='glitter'?(r.crit?14:r.ok?ri(10,12):r.part?ri(6,8):ri(3,5)):(r.crit?26:r.ok?ri(18,22):r.part?ri(12,15):ri(6,9));
+  dAdd(kind,n,q);log(`${kind==='glitter'?`Six heures de vapeurs, de verrerie et de sueur.`:`La presse cliquette pendant des heures.`} Résultat : ${n} ${DRG[kind].u[1]}, qualité ${qStars(q)}.`,'good')}
+function cutGoods(k){const p=P(),G=DS();useItem('coupe');pass(30);const n=p.inv[k];const add=Math.max(1,Math.round(n*.5));const q=Math.max(1,dQ(k)-1);p.inv[k]=n+add;G.q[k]=q;log(`Tu coupes ta marchandise : +${add} ${DRG[k].u[1]}, mais la qualité tombe à ${qStars(q)}.`,'warn')}
+function prodChoices(out,L){const p=P(),G=DS();if(!((L.type==='maison'||L.type==='appart')&&p.home===L.id))return;const day=dayN();
+  if(p.inv.placard){const g=G.grow;
+    if(!g)addC(out,'Labo',`Lancer une culture d'herbe (graines + engrais, 4 jours)`,()=>{useItem('graines');useItem('engrais');pass(40);G.grow={start:day,ready:day+4,care:0,last:-1};log(`Terreau, graines, lampes à sodium. Il faut maintenant s'en occuper tous les jours.`,'good')},{lk:!p.inv.graines||!p.inv.engrais,why:`il te faut des graines et de l'engrais`,rq:`soigne-la chaque jour pour la qualité`});
+    else if(day<g.ready)addC(out,'Labo',`Soigner la culture (jour ${day-g.start+1}/4, soins ${g.care}/4)`,()=>{pass(30);g.care=Math.min(4,g.care+1);g.last=day;log(`Arrosage, lampes, aération. Les plants sont magnifiques.`,'good')},{lk:g.last===day,why:`déjà fait aujourd'hui`,rq:`plus de soins = meilleure qualité et plus de récolte`});
+    else addC(out,'Labo',`Récolter l'herbe`,()=>{pass(60);const n=8+g.care*3,q=1+Math.min(4,g.care);dAdd('herbe',n,q);G.grow=null;log(`Tu coupes, sèches, ensaches : ${n} sachets d'herbe, qualité ${qStars(q)}.`,'good')},{rq:`${8+g.care*3} sachets`})}
+  if(p.inv.labo)addC(out,'Labo',`Cuisiner une fournée de crystal (précurseurs, 6 h)`,()=>labRun('glitter'),{lk:!p.inv.precurseurs,why:`il te faut des précurseurs chimiques`,rq:`Technique DD 13 · risque d'accident`,danger:true});
+  if(p.inv.presse)addC(out,'Labo',`Presser des pilules (précurseurs, 4 h)`,()=>labRun('pilules'),{lk:!p.inv.precurseurs,why:`il te faut des précurseurs chimiques`,rq:`Technique DD 11`});
+  if(p.inv.coupe)for(const k of['poudre','glitter'])if((p.inv[k]||0)>=2)addC(out,'Labo',`Couper : ${DRG[k].n.toLowerCase()} (${p.inv[k]} → ${p.inv[k]+Math.max(1,Math.round(p.inv[k]*.5))}, qualité −1)`,()=>cutGoods(k),{rq:`plus de marchandise, clients moins contents`})}
+
+/* ---------- gros : gangs ---------- */
+function bulkChoices(out,L){const p=P(),f=L.fac;if(L.type!=='planque'||!f||L.closed||!GANGS.includes(f)||f==='pg'||(window.gangAlive&&!gangAlive(f)))return;const rep=S.frep[f]||0;const spec=GSPEC[f];
+  if(spec){const pr=Math.round(DRG[spec].p*.55*10*Math.max(.8,dDem(L.d,spec)*dEv(L.d,spec)));addC(out,'Gros',`Acheter en gros aux ${FN(f)} : ${DRG[spec].n} ×10 (${pr} $)`,()=>{if(p.eddies<pr)return;p.eddies-=pr;pass(15);dAdd(spec,10,3);S.frep[f]=Math.min(100,rep+1);log(`On te tend un paquet scellé. « Tu ne nous as jamais vus. »`,'good')},{lk:rep<0||p.eddies<pr,why:rep<0?`les ${FN(f)} ne font pas affaire avec toi`:`${pr} $`,rq:`qualité ★★★☆☆`})}
+  for(const k of DRGK){const n=p.inv[k]||0;if(n<5)continue;const pr=Math.round(DRG[k].p*.6*n*(.6+.1*dQ(k))*(spec===k?.6:1));
+    addC(out,'Gros',`Vendre en gros aux ${FN(f)} : ${n} ${DRG[k].u[1]} (${pr} $)`,()=>{delete p.inv[k];p.eddies+=pr;pass(20);S.frep[f]=Math.min(100,rep+3);DS().rep+=Math.ceil(n/3);log(`Les ${FN(f)} comptent la marchandise, puis les billets. Marché conclu.`,'good')},{lk:rep<10,why:`il faut leur confiance (réputation 10 auprès des ${FN(f)})`,rq:spec===k?`ils en ont déjà : prix cassé`:`pas de risque dans la rue, mais 40 % moins cher`})}}
+
+/* ---------- revendeurs ---------- */
+function crewOf(d){return DS().crew.filter(c=>c.d===d)}
+function crewChoices(out,L){const p=P(),G=DS();if(L.type!=='rue')return;const d=L.d;const day=dayN();
+  if(G.rep>=8)addC(out,'Revendeurs',`Recruter un petit revendeur à ${S.dist[d].name} (150 $)`,()=>{if(p.eddies<150)return;p.eddies-=150;pass(30);const sx=R()<.5?'F':'M';const n=mkNpc({role:'civil',d,sexe:sx,job:sx==='F'?'petite revendeuse':'petit revendeur',sched:[[20,3,RUE[d]]]});n.met=true;n.op=30;
+      G.crew.push({id:n.id,d,st:{},cash:0,jail:0,sk:.8+R()*.5});log(`${nm(n)} accepte de bosser pour toi. Donne-lui de la marchandise, il ou elle vend la nuit et tu récupères la recette.`,'good')},{lk:p.eddies<150||G.crew.length>=5,why:G.crew.length>=5?`5 revendeurs maximum`:`150 $`,rq:`il garde 25 % des ventes`});
+  for(const c of crewOf(d)){const n=S.npcs[c.id];if(!n||!n.alive)continue;const nmc=n.prenom;
+    if(c.jail>day){addC(out,'Revendeurs',`${nmc} est en garde à vue (jusqu'au jour ${c.jail})`,()=>{},{lk:true,why:''});continue}
+    for(const k of DRGK)if(p.inv[k])addC(out,'Revendeurs',`Confier à ${nmc} : ${p.inv[k]} ${DRG[k].u[p.inv[k]>1?1:0]} (${DRG[k].n.toLowerCase()})`,()=>{const q=dQ(k);c.st[k]=(c.st[k]||0)+p.inv[k];c.q=c.q||{};c.q[k]=q;delete p.inv[k];log(`${nmc} empoche la marchandise. « Je te fais ça ce soir. »`,'good')});
+    const stock=Object.values(c.st).reduce((a,b)=>a+b,0);
+    addC(out,'Revendeurs',`Récupérer la recette de ${nmc} (${Math.round(c.cash)} $, stock restant ${stock})`,()=>{p.eddies+=Math.round(c.cash);c.cash=0;log(`${nmc} te glisse une liasse froissée.`,'good')},{lk:c.cash<1,why:`rien à récupérer`});
+    addC(out,'Revendeurs',`Renvoyer ${nmc} (récupérer son stock)`,()=>{for(const k in c.st)if(c.st[k])addItem(k,c.st[k]);p.eddies+=Math.round(c.cash);G.crew=G.crew.filter(x=>x!==c);n.sched=[];log(`${nmc} hausse les épaules et disparaît.`,'dim')})}}
+/* ---------- commandes de clients ---------- */
+function orderChoices(out,L){const p=P(),G=DS();if(!['rue','bar','club'].includes(L.type))return;for(const o of G.orders){if(o.d!==L.d||o.until<dayN())continue;
+  addC(out,'Commandes',`Livrer ${o.n} ${DRG[o.k].u[o.n>1?1:0]} à ${o.who} (+${o.pr} $)`,()=>{p.inv[o.k]-=o.n;if(!p.inv[o.k])delete p.inv[o.k];p.eddies+=o.pr;pass(15);G.orders=G.orders.filter(x=>x!==o);G.rep+=o.n;dBump(o.d,o.k,-o.n*.02);p.heat=Math.min(100,p.heat+2);log(`${o.who} vérifie vite fait, te serre la main. Les billets sont dedans.`,'good')},{lk:(p.inv[o.k]||0)<o.n,why:`il te faut ${o.n} ${DRG[o.k].u[1]}`,rq:`client régulier, prix majoré`})}}
+
+/* ---------- chaque jour ---------- */
+const DEVT=[{k:'poudre',mul:1.5,txt:`Saisie record au port : la poudre devient rare et hors de prix.`},{k:'pilules',mul:1.45,club:1,txt:`Festival électro à {d} : les pilules s'arrachent.`},{k:'herbe',mul:.7,txt:`Une énorme récolte inonde la ville : l'herbe ne vaut plus grand-chose.`},
+  {k:'glitter',mul:1.35,txt:`Un labo clandestin a sauté en périphérie : le crystal se fait rare.`},{mul:.75,hot:1,txt:`Vague d'overdoses à {d} : la police quadrille le quartier, les clients se cachent.`},{k:'poudre',mul:.8,txt:`Un nouvel arrivage de poudre fait chuter les prix.`}];
+function drugDaily(){const G=DS(),p=P(),day=dayN();
+  for(const d in G.dem)for(const k in G.dem[d]){const b=dBase(d,k);G.dem[d][k]+=(b-G.dem[d][k])*.15}
+  G.ev=G.ev.filter(e=>e.until>=day);if(G.ev.length<2&&R()<.15){const T=pick(DEVT);const e=Object.assign({},T,{until:day+ri(2,4)});const ds=Object.keys(S.dist).filter(d=>RUE[d]);
+    if(T.club||T.hot||!T.k){const c=T.club?ds.filter(d=>Object.values(S.locs).some(l=>l.d===d&&l.type==='club')):ds;e.d=pick(c.length?c:ds)}if(T.hot)e.d=e.d||pick(ds);e.txt=T.txt.replace('{d}',e.d?S.dist[e.d].name:'');G.ev.push(e);if(G.rep>0)sms(`Indic`,e.txt)}
+  /* revendeurs */
+  for(const c of G.crew.slice()){const n=S.npcs[c.id];if(!n||!n.alive){G.crew=G.crew.filter(x=>x!==c);continue}if(c.jail>day)continue;const D=S.dist[c.d];let sold=0;
+    for(const k in c.st){const st=c.st[k];if(!st)continue;const q=(c.q&&c.q[k])||3;const dem=dDem(c.d,k)*dEv(c.d,k);const m=Math.min(st,Math.max(0,Math.round(ri(2,5)*dem*c.sk)));if(!m)continue;
+      const pr=DRG[k].p*dem*(.6+.1*q)*Math.sqrt(DMUL[c.d]||1);c.st[k]-=m;c.cash+=m*pr*.75;sold+=m;dBump(c.d,k,-m*.035)}
+    const stock=Object.values(c.st).reduce((a,b)=>a+b,0);if(!sold&&!stock)continue;
+    if(R()<.03+(D.police||0)/500+(dHot(c.d)?.06:0)){c.jail=day+ri(8,18);c.st={};sms(n.prenom,`Je me suis fait serrer. Ils ont tout pris. Je dirai rien… enfin j'espère.`);if(R()<.3){p.heat=Math.min(100,p.heat+20);addCharge(`Trafic de stupéfiants (dénonciation)`,3)}continue}
+    if(c.cash>500&&R()<.025){G.crew=G.crew.filter(x=>x!==c);n.sched=[];sms(`Inconnu`,`${n.prenom} a filé avec ta marchandise et ${Math.round(c.cash)} $. Introuvable.`);continue}
+    const tg=topGang(c.d);if(tg&&tg!=='pg'&&(S.frep[tg]||0)<0&&R()<.08){c.st={};sms(n.prenom,`Les ${FN(tg)} m'ont tabassé et pris toute la came. Ils disent que c'est leur trottoir.`);continue}
+    if(sold&&R()<.3)sms(n.prenom,`Bonne nuit : ${sold} vendu${sold>1?'s':''}. ${Math.round(c.cash)} $ à récupérer.`)}
+  /* clients réguliers */
+  G.orders=G.orders.filter(o=>{if(o.until<day){sms(o.who,`Laisse tomber, j'ai trouvé ailleurs.`);return false}return true});
+  if(G.rep>=5&&G.orders.length<3&&R()<.55){const ks=DRGK.filter(k=>G.made[k]||p.inv[k]);if(ks.length){const k=pick(ks);const reg=typeof gwRegion==='function'?gwRegion(loc(p.loc).d||'kabuki'):null;const inReg=d=>RUE[d]&&(!reg||gwRegion(d)===reg);const ds=Object.keys(S.dist).filter(d=>inReg(d)&&dDem(d,k)>.7);const d=pick(ds.length?ds:Object.keys(S.dist).filter(inReg));
+    const n=ri(2,6);const pr=Math.round(DRG[k].p*dDem(d,k)*dEv(d,k)*1.35*n*Math.sqrt(DMUL[d]||1));const who=pick(R()<.5?PRE_F:PRE_M);G.orders.push({who,d,k,n,pr,until:day+1});
+    sms(who,`Salut. Il me faut ${n} ${DRG[k].u[n>1?1:0]} (${DRG[k].n.toLowerCase()}) à ${S.dist[d].name}, avant demain soir. ${pr} $.`)}}
+  /* l'odeur du labo */
+  const active=G.grow||day-G.labT<=1;if(active&&p.home&&R()<.03*(1+(p.heat||0)/40)){p.heat=Math.min(100,p.heat+15);sms(`Voisin`,`Ça sent bizarre chez toi depuis des jours. J'ai appelé la police.`);
+    if(p.heat>=60&&R()<.5){for(const k of[...DRGK,'labo','presse','placard','precurseurs'])delete p.inv[k];G.grow=null;p.warrant=true;addCharge(`Fabrication de stupéfiants (perquisition)`,5);sms(`Voisin`,`La police a défoncé ta porte. Ils sont repartis avec des cartons entiers.`)}}}
+{const _dD=daily;daily=function(){_dD();try{drugDaily()}catch(e){console.error(e)}}}
+/* une descente chez un gang crée une pénurie de son produit dans le quartier */
+if(typeof gwRaid==='function'){const _gr=gwRaid;gwRaid=function(d,f){const r=_gr(d,f);try{if(GSPEC[f])dBump(d,GSPEC[f],.3)}catch(e){}return r}}
+
+/* ---------- police : charges et saisies ---------- */
+{const _cn=chargesNow;chargesNow=function(){let ch=_cn().filter(c=>c.t!==`Détention de crystal`);const p=P();const n=DRGK.reduce((a,k)=>a+(p.inv[k]||0),0);if(n)ch.push(n>=10?{t:`Trafic de stupéfiants (${n} unités)`,pts:4}:{t:`Détention de stupéfiants`,pts:2});if(p.inv.precurseurs)ch.push({t:`Détention de précurseurs chimiques`,pts:2});return ch}}
+{const _jl=jail;jail=function(n){const r=_jl(n);try{const p=P();for(const k of[...DRGK,'precurseurs'])delete p.inv[k]}catch(e){}return r}}
+
+/* ---------- branchement ---------- */
+{const _bcD=buildChoices;buildChoices=function(){let out=_bcD();try{if(!S||S.fight||S.enc)return out;const p=P(),L=loc(p.loc);
+  out=out.filter(c=>!(c&&typeof c.label==='string'&&/^Dealer du crystal/.test(c.label)));
+  if(['rue','club','bar','ruelle'].includes(L.type)&&!L.closed)for(const k of DRGK)if(p.inv[k]){const pr=dPrice(L.d,k,L);addC(out,'Illégal',`Dealer : ${DRG[k].n.toLowerCase()} (${p.inv[k]} en stock, ~${pr} $ l'unité${dTrend(L.d,k)})`,()=>dealStreet(k,L),{rq:`qualité ${qStars(dQ(k))} · Connaissance de la rue${dHot(L.d)?' · quartier quadrillé !':''}`,danger:true})}
+  prodChoices(out,L);bulkChoices(out,L);crewChoices(out,L);orderChoices(out,L)}catch(e){console.error(e)}return out}}
+
+/* ---------- le business dans le téléphone ---------- */
+{const _rtD=renderTel;renderTel=function(){_rtD();try{const G=DS(),p=P(),day=dayN();const stock=DRGK.filter(k=>p.inv[k]);if(!G.rep&&!stock.length&&!p.inv.placard&&!p.inv.labo&&!p.inv.presse)return;
+  let h=`<h3>Business</h3>`;h+=stock.length?stock.map(k=>`<div class="kv"><span>${esc(DRG[k].n)} × ${p.inv[k]}</span><span>${qStars(dQ(k))}</span></div>`).join(''):`<div class="meta">Pas de marchandise sur toi.</div>`;
+  if(G.grow)h+=`<div class="meta">Culture : ${day>=G.grow.ready?'prête à récolter':`récolte le jour ${G.grow.ready}`} · soins ${G.grow.care}/4</div>`;
+  for(const c of G.crew){const n=S.npcs[c.id];if(!n)continue;const st=Object.entries(c.st).filter(([k,v])=>v).map(([k,v])=>`${v} ${DRG[k].u[1]}`).join(', ')||'à sec';h+=`<div class="meta">Revendeur ${esc(n.prenom)} (${esc(S.dist[c.d].name)}) : ${c.jail>day?`en garde à vue`:`${st} · ${Math.round(c.cash)} $ à récupérer`}</div>`}
+  for(const o of G.orders)h+=`<div class="meta">Commande : ${o.n} ${DRG[o.k].u[1]} pour ${esc(o.who)} à ${esc(S.dist[o.d].name)} (${o.pr} $, avant la fin du jour ${o.until})</div>`;
+  for(const e of G.ev.filter(e=>e.until>=day))h+=`<div class="card"><span class="meta">jusqu'au jour ${e.until}</span><div>${esc(e.txt)}</div></div>`;
+  const ds=Object.keys(S.dist).filter(d=>RUE[d]);h+=`<div class="meta" style="margin-top:6px">Meilleurs prix :</div>`;
+  for(const k of DRGK){const top=ds.map(d=>[d,dPrice(d,k)]).sort((a,b)=>b[1]-a[1]).slice(0,3);h+=`<div class="kv"><span>${esc(DRG[k].n)}</span><span>${top.map(([d,pr])=>`${esc(S.dist[d].name)} ${pr} $${dTrend(d,k)}`).join(' · ')}</span></div>`}
+  h+=`<div class="meta">Vendre sature un quartier : change de coin. Les gangs qui vendent le même produit font baisser les prix chez eux.</div>`;
+  const el=$('#main');if(el.innerHTML.includes('<h3>Messages</h3>'))el.innerHTML=el.innerHTML.replace('<h3>Messages</h3>',h+'<h3>Messages</h3>')}catch(e){console.error(e)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
