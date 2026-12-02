@@ -9106,6 +9106,27 @@ function reDaily(){const G=RE(),p=P(),day=dayN();G.ev=G.ev.filter(e=>e.until>=da
 {const _chP=crowdHere;crowdHere=function(){const r=_chP.apply(this,arguments);try{const L=loc(P().loc);
   if(L&&(L.type==='maison'||L.type==='appart')&&S.crowd&&Array.isArray(S.crowd.list)){const keep=T3.persist||[];S.crowd.list=S.crowd.list.filter(n=>!n.tmp||keep.includes(n));return S.crowd.list}}catch(e){}return r}}
 
+/* ===================== PAS DE PIÉTONS SUR L'AUTOROUTE =====================
+   Hors des villes et des villages (pas de trottoir), les passants n'apparaissent plus le long des autoroutes ;
+   un passant qui se retrouve sur une autoroute ou une route de campagne s'en va ; les scènes de rue
+   (patrouilles, évènements) ne se placent plus sur la chaussée. */
+{const _asH=ambSpot;ambSpot=function(allowVis){const p=T3.player.position;if(!cellXZ(p.x,p.z))return null;const sp=_asH(allowVis);if(sp&&!sp.ring&&onHwy(sp.x,sp.z,8))return null;return sp}}
+{const _wsH=worldSpot;worldSpot=function(){const p=T3.player.position;if(!cellXZ(p.x,p.z)){for(let k=0;k<40;k++){const a=Math.random()*6.28,rr=rnd(8,34),x=p.x+Math.cos(a)*rr,z=p.z+Math.sin(a)*rr;if(!blockedWorld(x,z,.6)&&!onHwy(x,z,9))return{x,z}}}return _wsH()}}
+function pedOnHwy(x,z){return onHwy(x,z,3)&&!cellXZ(x,z)}
+{let lastC=0;const _lpH=loop3;loop3=function(){_lpH();try{if(!S||GT.pause||!T3.world3||!T3.amb)return;const now=performance.now();if(now-lastC<500)return;lastC=now;
+  for(const a of T3.amb.slice()){if(!a||!a.g||a.runT>0||a.scr)continue;const q=a.g.position;if(!pedOnHwy(q.x,q.z))continue;
+    ambRemove(a)}}catch(e){console.error(e)}}}
+
+/* hors des villes (autoroute, pont, campagne) : pas d'habitants ni de foule du quartier autour de toi,
+   seulement ceux qui ont une raison d'être là (combat, police, scène en cours) */
+function offGrid(){const p=T3.player&&T3.player.position;if(!p)return false;if(cellXZ(p.x,p.z))return false;for(let a=0;a<8;a++){const x=p.x+Math.cos(a*.785)*30,z=p.z+Math.sin(a*.785)*30;if(cellXZ(x,z))return false}return true}
+{const _scH=syncChars;syncChars=function(){if(!(T3.world3&&offGrid()))return _scH.apply(this,arguments);
+  const keep=n=>(S.fight&&S.fight.en.includes(n.id))||(T3.persist||[]).includes(n)||n.fac==='ncpd';const _lo=locOf,_ch=crowdHere;
+  locOf=function(n){const r=_lo(n);return r&&!keep(n)?null:r};crowdHere=function(){return _ch.apply(this,arguments).filter(keep)};
+  try{return _scH.apply(this,arguments)}finally{locOf=_lo;crowdHere=_ch}}}
+{let lastO=null,lastT=0;const _lpO=loop3;loop3=function(){_lpO();try{if(!S||GT.pause||!T3.world3||!T3.player)return;const now=performance.now();if(now-lastT<1000)return;lastT=now;const o=offGrid();if(o!==lastO){lastO=o;syncChars()}
+  if(o)for(const[n,c]of T3.chars){if(!c.leaving){c.lvT=0;continue}c.lvT=c.lvT||now;if(pedOnHwy(c.g.position.x,c.g.position.z)&&(!onScreen(c.g.position.x,c.g.position.z)||now-c.lvT>3000)){T3.world.remove(c.g);c.g.userData.sp.material.dispose();T3.chars.delete(n)}}}catch(e){console.error(e)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
