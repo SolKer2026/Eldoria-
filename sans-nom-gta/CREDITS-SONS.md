@@ -11,3 +11,11 @@ Les sons du pistolet 9 mm de départ sont de vrais enregistrements récupérés 
 La page OpenGameArt de « Gunshot sounds » affiche CC0, mais le fichier `creativecommons.txt` livré dans l'archive indique CC BY 3.0. On applique donc la licence la plus exigeante et on crédite l'auteur.
 
 Le frottement d'étui (dégainer, ranger) et la réverbération des intérieurs sont générés par le code.
+
+## Hélicoptères
+
+| Son dans le jeu | Source | Licence |
+|---|---|---|
+| Rotor (boucle à régime stable) | `helicopter.mp3` de [Helicopter Sounds](https://opengameart.org/content/helicopter-sounds) (aquinn) | CC0 |
+| Mitrailleuse de l'hélico de combat | `cg1.wav` de [Chaingun, pistol, rifle, shotgun shots](https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots), © Michel Baradari ([apollo-music.de](http://apollo-music.de)) | [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/) : créditer l'auteur |
+| Départ de missile | `missile.wav` de [Missile sound](https://opengameart.org/content/missile-sound) (mikeask) | CC0 |
