@@ -12057,6 +12057,104 @@ miniRoads=function(x,k,ox,oz,w0,w1,h0,h1){x.fillStyle='#16161c';
   x.fillStyle='#8a8e96';for(const a of AIRPORTS){x.fillRect((a.x-a.w*.42-ox)/k,(a.z-oz)/k-Math.max(1,18/k),a.w*.84/k,Math.max(2,36/k))}};
 try{rdApply(rdGen())}catch(e){console.error('routes',e)}
 
+/* ===================== GORE : SANG, CADAVRES, MORCEAUX, TRACES =====================
+   Réglage « Sang et gore » (Graphismes) : léger (comme avant), normal, extrême.
+   - impacts : giclée dans le sens du tir, gouttes qui retombent et tachent le sol
+   - morts : le corps reste au sol, une flaque de sang s'étend dessous
+   - explosions (et, en extrême, voitures, tronçonneuse, fusil à pompe) : le corps part en morceaux
+   - traces : tes pneus et tes pas laissent des traces rouges après une flaque ; une blessure qui saigne laisse des gouttes
+   - quand tu es touché, du sang gicle sur l'écran */
+if(!['leger','normal','extreme'].includes(OPTS.gore))OPTS.gore='normal';
+const GR={dec:[],bodies:[],gibs:[],pend:[],tex:null,trk:null,scr:null,scrA:0,trail:0,trailD:0,foot:0,footD:0,footS:1,drip:0,dead:new Set(),lx:0,lz:0};
+const grOn=()=>OPTS.gore!=='leger'&&!!T3.world&&T3.ok;
+const grX=()=>OPTS.gore==='extreme';
+/* textures de taches (4 formes) et de traces */
+function grTex(){if(GR.tex)return GR.tex;GR.tex=[];for(let v=0;v<4;v++){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const r=tRand(v,7,3);
+    const blob=(cx,cy,rad,a)=>{x.fillStyle=`rgba(${90+r()*30|0},${4+r()*8|0},${10+r()*8|0},${a})`;x.beginPath();const n=14;for(let i=0;i<=n;i++){const t=i/n*6.283,rr=rad*(.7+r()*.45);const px=cx+Math.cos(t)*rr,py=cy+Math.sin(t)*rr;i?x.lineTo(px,py):x.moveTo(px,py)}x.fill()};
+    blob(64,64,v===3?20:34,.92);for(let i=0;i<(v===3?5:9);i++){const a=r()*6.283,d=22+r()*36;blob(64+Math.cos(a)*d,64+Math.sin(a)*d,3+r()*8,.85)}
+    if(v===2)for(let i=0;i<3;i++){const a=r()*6.283;x.strokeStyle='rgba(100,6,14,.8)';x.lineWidth=3+r()*4;x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(a)*58,64+Math.sin(a)*58);x.stroke()}
+    x.fillStyle='rgba(160,20,28,.35)';x.beginPath();x.arc(56,56,10,0,6.283);x.fill();
+    const t=new THREE.CanvasTexture(c);SHTEX.add(t);GR.tex.push(new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));GR.tex[v].userData.shared=true}
+  {const c=document.createElement('canvas');c.width=32;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(110,8,16,.85)';for(let y=0;y<64;y+=8)x.fillRect(2,y,28,5);const t=new THREE.CanvasTexture(c);SHTEX.add(t);
+    GR.trk=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});GR.trk.userData.shared=true}
+  return GR.tex}
+const grGeo=()=>sgeo('grplane',()=>{const p=new THREE.PlaneGeometry(1,1);p.rotateX(-Math.PI/2);return p});
+/* tache au sol : r = rayon final ; grow = secondes pour s'étendre */
+function grDecal(x,z,r,o={}){if(!grOn())return null;if(isWater(x,z)&&T3.world3)return null;const tx=grTex();let mat=o.track?GR.trk:tx[o.v!=null?o.v:Math.floor(Math.random()*4)];
+  if(o.alpha!=null&&o.alpha<1){mat=mat.clone();mat.opacity=o.alpha;mat.userData.shared=false}
+  const m=new THREE.Mesh(grGeo(),mat);m.position.set(x,T3.world3?.08:.025,z);m.rotation.y=o.ry!=null?o.ry:Math.random()*6.283;const sx=o.sx||1;m.scale.set(r*2*sx,1,r*2);if(o.grow)m.scale.multiplyScalar(.08);m.renderOrder=1;T3.world.add(m);
+  const d={m,r,sx,grow:o.grow||0,t:0,pool:!!o.pool,x,z};GR.dec.push(d);const cap=grX()?160:100;while(GR.dec.length>cap){const o2=GR.dec.shift();grDrop(o2.m)}return d}
+function grDrop(m){if(m.parent)m.parent.remove(m);if(m.material&&!m.material.userData.shared)m.material.dispose()}
+/* giclée : particules dans le sens du coup + gouttes qui tachent le sol un peu plus loin */
+function grSpray(x,y,z,dx,dz,k=1){const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;const n=Math.round((grX()?30:18)*k);
+  for(let i=0;i<n;i++){const sp=grr(2,7)*k,a=grr(-.5,.5);const vx=(dx*Math.cos(a)-dz*Math.sin(a))*sp,vz=(dz*Math.cos(a)+dx*Math.sin(a))*sp;emit(false,{x,y,z,vx,vy:grr(-.5,2.8),vz,g:13,dr:.4,life:grr(.4,.9),s0:grr(.1,.22),s1:.08,a0:.95,a1:.7,r:grr(.4,.68),gg:0,b:grr(.02,.06)})}
+  for(let i=0;i<(grX()?7:4)*k;i++)emit(false,{x,y,z,vx:dx*grr(.5,1.5),vy:grr(.2,1),vz:dz*grr(.5,1.5),dr:2,life:grr(.6,1.2),s0:.35,s1:.9,a0:.35,a1:0,r:.55,gg:.02,b:.05});
+  const nd=Math.round((grX()?5:3)*k);for(let i=0;i<nd;i++){const d=grr(.5,2.6)*Math.min(1.6,k),a=grr(-.4,.4);GR.pend.push({t:grr(.15,.45),x:x+(dx*Math.cos(a)-dz*Math.sin(a))*d,z:z+(dz*Math.cos(a)+dx*Math.sin(a))*d,r:grr(.12,.32)*(i?1:1.6),ry:Math.atan2(dx,dz),sx:grr(1,1.8)})}}
+/* cadavre : le sprite reste couché au sol, une flaque s'étend dessous */
+function grBody(c,n,burnt){if(!grOn()||!c||!c.g||!c.g.userData.sp)return;const sp=c.g.userData.sp;const p=c.g.position;
+  const mat=new THREE.SpriteMaterial({map:sp.material.map,transparent:true,alphaTest:.5,color:burnt?0x5a4a44:0xd8c0c0});const b=new THREE.Sprite(mat);b.center.set(.5,.25);const side=Math.random()<.5?1:-1;mat.rotation=side*Math.PI/2;
+  const s=c.g.scale.x||1;b.scale.set(sp.scale.x*s,sp.scale.y*s,1);b.position.set(p.x,.02,p.z);T3.world.add(b);c.g.visible=false;
+  const pool=grDecal(p.x+side*.35,p.z,grX()?1.35:1.05,{grow:grX()?5:7,pool:true,v:Math.random()<.5?0:1});
+  GR.bodies.push({m:b,t:0,x:p.x,z:p.z,pool});const cap=grX()?14:9;while(GR.bodies.length>cap){const o=GR.bodies.shift();grDrop(o.m)}}
+/* morceaux */
+function grGibs(x,z,k=1){if(!grOn())return;const cols=[0x7a0c12,0x8e1a1e,0xb85a50,0x6a0a10,0xe2d6c0];const n=Math.round((grX()?16:8)*k);
+  for(let i=0;i<n;i++){const c=cols[i%cols.length];const bone=c===0xe2d6c0;const m=new THREE.Mesh(sgeo('ubox',()=>new THREE.BoxGeometry(1,1,1)),sharedMat('gib'+c,()=>tm(c)));
+    const s=bone?grr(.06,.1):grr(.1,.28);m.scale.set(s*(bone?3.5:1.3),s,s*grr(.8,1.4));m.position.set(x+grr(-.3,.3),grr(.6,1.3),z+grr(-.3,.3));T3.world.add(m);
+    const a=Math.random()*6.283,v=grr(2.5,8)*k;GR.gibs.push({m,vx:Math.cos(a)*v,vy:grr(3,9),vz:Math.sin(a)*v,wx:grr(-9,9),wz:grr(-9,9),t:0,landed:0,trail:Math.random()<.6})}
+  while(GR.gibs.length>(grX()?60:30)){const o=GR.gibs.shift();grDrop(o.m)}
+  for(let i=0;i<(grX()?4:2);i++)GR.pend.push({t:grr(.05,.3),x:x+grr(-1.4,1.4),z:z+grr(-1.4,1.4),r:grr(.5,1.1),ry:Math.random()*6.283,sx:1});
+  for(let i=0;i<(grX()?50:28);i++)emit(false,{x,y:1,z,vx:grr(-6,6),vy:grr(1,8),vz:grr(-6,6),g:13,life:grr(.5,1.1),s0:grr(.12,.26),s1:.08,a0:.95,a1:.6,r:grr(.4,.65),gg:0,b:.04})}
+/* sang sur l'écran */
+function grScreen(k=1){if(!grOn())return;if(!GR.scr){const c=document.createElement('canvas');c.id='grScr';c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;opacity:0';document.body.appendChild(c);GR.scr=c}
+  const c=GR.scr;if(c.width!==Math.round(innerWidth/2)){c.width=Math.round(innerWidth/2);c.height=Math.round(innerHeight/2)}const x=c.getContext('2d');if(GR.scrA<.05)x.clearRect(0,0,c.width,c.height);
+  const n=1+Math.round(Math.random()*2*k);for(let i=0;i<n;i++){const ed=Math.random()<.5;const cx=ed?(Math.random()<.5?grr(0,.22):grr(.78,1))*c.width:grr(.1,.9)*c.width,cy=ed?grr(.1,.9)*c.height:(Math.random()<.5?grr(0,.25):grr(.75,1))*c.height;const R=grr(.05,.12)*Math.min(c.width,c.height)*k;
+    x.fillStyle=`rgba(${110+Math.random()*40|0},4,10,.82)`;x.beginPath();for(let j=0;j<=16;j++){const t=j/16*6.283,rr=R*grr(.6,1.15);j?x.lineTo(cx+Math.cos(t)*rr,cy+Math.sin(t)*rr):x.moveTo(cx+Math.cos(t)*rr,cy+Math.sin(t)*rr)}x.fill();
+    for(let j=0;j<6;j++){const a=Math.random()*6.283,d=R*grr(1.1,2.2);x.beginPath();x.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d,R*grr(.05,.16),0,6.283);x.fill()}
+    for(let j=0;j<2;j++){x.fillRect(cx+grr(-R*.5,R*.5),cy,R*grr(.06,.12),R*grr(1,2.6))}}
+  GR.scrA=Math.min(1,GR.scrA+.7*k)}
+/* ---------- branchements ---------- */
+const grRed=col=>col!=null&&((col>>16)&255)>180&&((col>>8)&255)<150;
+{const _fl=flash;flash=function(gr,col){_fl(gr,col);try{if(!grOn()||!gr||!grRed(col))return;const p=gr.position,pl=T3.player.position;
+  if(gr===T3.player){grScreen(1);if(Math.random()<.6)grDecal(p.x+grr(-.5,.5),p.z+grr(-.5,.5),grr(.15,.3))}
+  else{let dx=p.x-pl.x,dz=p.z-pl.z;if(Math.hypot(dx,dz)<.1){dx=Math.random()-.5;dz=Math.random()-.5}grSpray(p.x,hY(),p.z,dx,dz,1)}}catch(e){console.error(e)}}}
+const GR_EXPL=/explos|grenade|obus|déchiqu|pulvéris|roquette|missile|c4|lance-grenade/i,GR_X=/renvers|scie|tronçonn|découp|pompe|calibre 12|chevrotine/i;
+function grDeath(n,how,pos,c0){if(!grOn()||GR.dead.has(n.id))return;GR.dead.add(n.id);const c=c0||charOf(n);const p=pos||(c&&c.g.position);if(!p)return;
+  const ex=GR_EXPL.test(how||''),xr=grX()&&GR_X.test(how||'');
+  if(ex||xr){grGibs(p.x,p.z,ex?1:.7);if(!(ex&&grX())&&c)grBody(c,n,ex);else if(c)c.g.visible=false}else if(c)grBody(c,n,false)}
+{const _kn=killNpc;killNpc=function(n,o={}){let pos=null,c0=null;try{c0=charOf(n);if(c0)pos={x:c0.g.position.x,z:c0.g.position.z}}catch(e){}const r=_kn(n,o);try{if(pos&&!n.alive)grDeath(n,o.how||'',pos,c0)}catch(e){console.error(e)}return r}}
+{const _dn=downNpc;downNpc=function(n,lethal,W){const c0=charOf(n);const r=_dn(n,lethal,W);try{if(!n.alive)grDeath(n,(W&&(W.kill||W.n))||'',null,c0)}catch(e){console.error(e)}return r}}
+{const _ro=runOver;runOver=function(ch,speed){const p=ch&&ch.g?{x:ch.g.position.x,z:ch.g.position.z}:null;const r=_ro(ch,speed);try{if(p&&grOn()&&T3.carMesh){const c=T3.carMesh;const dx=p.x-c.position.x,dz=p.z-c.position.z;grSpray(p.x,.6,p.z,dx,dz,Math.min(2,speed/12));grDecal(p.x,p.z,grr(.5,.9));GR.trail=Math.max(GR.trail,4)}}catch(e){}return r}}
+/* l'ancienne petite tache est remplacée par les nôtres (sauf en réglage léger) */
+{const _sp=splat;splat=function(x,z){if(grOn())return;return _sp(x,z)}}
+/* ---------- réglage ---------- */
+{const _rp=renderPause;renderPause=function(){_rp();try{if(PTAB!=='gfx')return;const e=document.getElementById('pause');const box=e&&e.querySelector('.pbox');if(!box||box.querySelector('[data-po="gore"]'))return;
+  const rows=box.querySelectorAll('.prow');const ref=[...rows].find(r=>/Particules/.test(r.textContent));const d=document.createElement('div');d.innerHTML=`<div class="prow"><span>Sang et gore</span>${gseg('gore',[['leger','Léger'],['normal','Normal'],['extreme','Extrême']])}</div>`;
+  if(ref)ref.after(d.firstChild);else box.appendChild(d.firstChild)}catch(err){console.error(err)}}}
+/* ---------- animation : flaques, gouttes, morceaux, traces, écran ---------- */
+function grTick(dt){
+  if(GR.scr){GR.scrA=Math.max(0,GR.scrA-dt*.32);GR.scr.style.opacity=(Math.min(1,GR.scrA*1.3)).toFixed(3);if(GR.scrA<=0&&GR.scr.style.opacity!=='0')GR.scr.style.opacity='0'}
+  if(!T3.world)return;
+  for(let i=GR.pend.length-1;i>=0;i--){const q=GR.pend[i];q.t-=dt;if(q.t<=0){GR.pend.splice(i,1);grDecal(q.x,q.z,q.r,{ry:q.ry,sx:q.sx})}}
+  for(const d of GR.dec){if(d.grow&&d.t<d.grow){d.t+=dt;const f=Math.min(1,d.t/d.grow);const e=1-Math.pow(1-f,2);const s=d.r*2*(.08+.92*e);d.m.scale.set(s*d.sx,1,s)}}
+  GR.dec=GR.dec.filter(d=>{if(d.m.parent)return true;return false});GR.bodies=GR.bodies.filter(b=>{b.t+=dt;if(!b.m.parent)return false;if(b.t>300){grDrop(b.m);return false}return true});
+  for(const g of GR.gibs.slice()){g.t+=dt;const m=g.m;if(!m.parent){GR.gibs.splice(GR.gibs.indexOf(g),1);continue}
+    if(m.position.y>.06||g.vy>0){g.vy-=20*dt;m.position.x+=g.vx*dt;m.position.y+=g.vy*dt;m.position.z+=g.vz*dt;m.rotation.x+=g.wx*dt;m.rotation.z+=g.wz*dt;
+      if(g.trail&&Math.random()<dt*10)emit(false,{x:m.position.x,y:m.position.y,z:m.position.z,g:10,life:.4,s0:.09,s1:.05,a0:.9,a1:.5,r:.5,gg:0,b:.04});
+      if(m.position.y<=.06){m.position.y=.06;if(Math.abs(g.vy)>2.5){g.vy=-g.vy*.25;g.vx*=.5;g.vz*=.5}else{g.vy=0;g.vx=g.vz=0;g.wx=g.wz=0}if(!g.landed){g.landed=1;grDecal(m.position.x,m.position.z,grr(.12,.3))}}}
+    if(g.t>45){grDrop(m);GR.gibs.splice(GR.gibs.indexOf(g),1)}}
+  if(!grOn())return;
+  /* traces : passer dans une flaque rougit les pneus ou les semelles */
+  const pl=T3.player.position;const pools=GR.dec.filter(d=>d.pool||d.r>.45);const inPool=(x,z)=>pools.some(d=>Math.hypot(d.x-x,d.z-z)<d.r*.9*Math.min(1,(d.t+.01)/(d.grow||.01)));
+  const mv=Math.hypot(pl.x-GR.lx,pl.z-GR.lz);GR.lx=pl.x;GR.lz=pl.z;
+  if(T3.drive&&T3.carMesh){const c=T3.carMesh;if(inPool(c.position.x,c.position.z))GR.trail=6;
+    if(GR.trail>0&&mv>0&&mv<5){GR.trail-=dt;GR.trailD+=mv;if(GR.trailD>.7){GR.trailD=0;const a=c.rotation.y,fx=Math.sin(a),fz=Math.cos(a),rx=Math.cos(a),rz=-Math.sin(a);const M=CARM[c.userData.model]||{};const hw=(M.w||1.9)*.38,hl=(M.l||4.3)*.3;
+        for(const sd of[1,-1])grDecal(c.position.x-fx*hl+rx*hw*sd,c.position.z-fz*hl+rz*hw*sd,.42,{track:true,ry:a,sx:.55,alpha:Math.min(1,GR.trail/4)})}}}
+  else if(!T3.drive){if(inPool(pl.x,pl.z))GR.foot=8;if(GR.foot>0&&mv>0&&mv<2){GR.foot-=dt;GR.footD+=mv;if(GR.footD>.75){GR.footD=0;GR.footS=-GR.footS;const a=T3.player.rotation.y||0;
+        grDecal(pl.x+Math.cos(a)*.18*GR.footS,pl.z-Math.sin(a)*.18*GR.footS,.13,{v:3,ry:a,sx:.55,alpha:Math.min(.9,GR.foot/6)})}}}
+  /* blessure qui saigne : des gouttes */
+  const p=S&&S.p;if(p&&(p.inj||[]).some(i=>INJ[i.k]&&INJ[i.k].bleed&&!i.treated)){GR.drip-=dt;if(GR.drip<=0){GR.drip=grr(.6,1.4);const tp=T3.drive&&T3.carMesh?null:pl;if(tp)grDecal(tp.x+grr(-.3,.3),tp.z+grr(-.3,.3),grr(.06,.14),{v:3})}}}
+{const _wt=worldTick;worldTick=function(dt){_wt(dt);try{grTick(dt)}catch(e){console.error(e)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
