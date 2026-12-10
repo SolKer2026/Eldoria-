@@ -11838,12 +11838,12 @@ function rdGen(){
     /* l'eau courte (rivière) est franchie par un pont ; une coupure longue (mer, lac, aéroport) interrompt l'anneau */
     const wet=P.map((p,i)=>isWater(p[0],p[1])&&!near(p[0],p[1],22)&&!apIn(p[0],p[1],30));
     for(let i=0;i<N;i++)if(wet[i]){let j=i;while(j<i+N&&wet[j%N])j++;if(j-i<=9)for(let k=i;k<j;k++)bad[k%N]=false;i=j}
-    let st=bad.findIndex(b=>b);const runs=[];if(st<0){runs.push([...P,P[0]])}else{let cur=[];for(let k=1;k<=N;k++){const i=(st+k)%N;if(bad[i]){if(cur.length>=6)runs.push(cur);cur=[]}else cur.push(P[i])}if(cur.length>=6)runs.push(cur)}
-    return{u,N,rad,runs:runs.map(r=>resample(r,30))}});
+    let st=bad.findIndex(b=>b);const runs=[];if(st<0){const c=[...P,P[0]];c.closed=true;runs.push(c)}else{let cur=[];for(let k=1;k<=N;k++){const i=(st+k)%N;if(bad[i]){if(cur.length>=6)runs.push(cur);cur=[]}else cur.push(P[i])}if(cur.length>=6)runs.push(cur)}
+    return{u,N,rad,runs:runs.map(r=>{const q=resample(r,30);q.closed=r.closed;return q})}});
   const ringR=(rg,x,z)=>{let th=Math.atan2(z-rg.u.z,x-rg.u.x);if(th<0)th+=Math.PI*2;const f=th/(Math.PI*2)*rg.N,i=Math.floor(f)%rg.N,t=f-Math.floor(f);return rg.rad[i]*(1-t)+rg.rad[(i+1)%rg.N]*t};
   const inRing=(x,z,m=0)=>RINGS.some(rg=>Math.hypot(x-rg.u.x,z-rg.u.z)<ringR(rg,x,z)-m);
   const nearestOn=(lines,x,z)=>{let best=null,bd=1e9;for(const L of lines)for(let k=0;k<L.pts.length;k++){const d=Math.hypot(L.pts[k][0]-x,L.pts[k][1]-z);if(d<bd){bd=d;best={L,k,d,p:L.pts[k]}}}return best};
-  const lines=[];for(const rg of RINGS)for(const r of rg.runs)lines.push({hw:10,ty:'hwy',ring:true,pts:r,u:rg.u});
+  const lines=[];for(const rg of RINGS)for(const r of rg.runs)lines.push({hw:10,ty:'hwy',ring:true,closed:!!r.closed,pts:r,u:rg.u});
   const ringLines=lines.slice();
   /* ---- autoroutes : coupées au périphérique, contournent les villages ---- */
   const HC=[];const hwyIn=HWYS.filter(h=>h[1]==='hwy');
@@ -11855,7 +11855,7 @@ function rdGen(){
       /* contournement des villages : on pousse le tracé hors des îlots, puis on lisse */
       const side=new Map();for(const u of SMALL){let sx=0,sz=0,hit=false;for(let k=1;k<r.length-1;k++){const p=r[k];if(Math.hypot(p[0]-u.x,p[1]-u.z)>u.r*1.6)continue;hit=true;const tx=r[k+1][0]-r[k-1][0],tz=r[k+1][1]-r[k-1][1];const L=Math.hypot(tx,tz)||1;let nx=-tz/L,nz=tx/L;if(nx*(p[0]-u.x)+nz*(p[1]-u.z)<0){nx=-nx;nz=-nz}sx+=nx;sz+=nz}
         if(!hit)continue;let L=Math.hypot(sx,sz);if(L<1e-3){sx=1;sz=0;L=1}sx/=L;sz/=L;const tw=(a)=>{let w=0;for(let d=u.r;d<u.r*2.2;d+=40)if(isWater(u.x+sx*d*a,u.z+sz*d*a))w++;return w};if(tw(1)>tw(-1)){sx=-sx;sz=-sz}side.set(u,[sx,sz])}
-      const fixA=r._j?1:0;
+      const JE=r._j||[];
       for(let it=0;it<260;it++){for(let k=1;k<r.length-1;k++){const p=r[k];const q=urbAt(p[0],p[1]);if(!q||q.u.k==='city'||!side.has(q.u))continue;if(!near(p[0],p[1],76))continue;const u=q.u,sd=side.get(u);
           let dx=p[0]-u.x+sd[0]*u.r*1.2,dz=p[1]-u.z+sd[1]*u.r*1.2;const L=Math.hypot(dx,dz)||1;const nx=p[0]+dx/L*9,nz=p[1]+dz/L*9;if(isWater(nx,nz)&&!isWater(p[0],p[1]))continue;p[0]=nx;p[1]=nz}
         for(let k=1;k<r.length-1;k++){const p=r[k],a=r[k-1],b=r[k+1];p[0]+=((a[0]+b[0])/2-p[0])*.35;p[1]+=((a[1]+b[1])/2-p[1])*.35}
@@ -11863,7 +11863,10 @@ function rdGen(){
       /* lissage final : on adoucit les virages tant qu'on reste loin des îlots */
       for(let it=0;it<60;it++)for(let k=1;k<r.length-1;k++){const p=r[k],a=r[k-1],b=r[k+1];const nx=p[0]+((a[0]+b[0])/2-p[0])*.5,nz=p[1]+((a[1]+b[1])/2-p[1])*.5;if(near(nx,nz,54)&&!near(p[0],p[1],54))continue;p[0]=nx;p[1]=nz}
       {const a=r[0],b=r[r.length-1];r=resample(r,30);r[0]=a;r[r.length-1]=b}
-      lines.push({hw:10,ty:'hwy',pts:r,jEnds:r._j||[]})}}
+      lines.push({hw:10,ty:'hwy',pts:r,jEnds:JE})}}
+  /* un périphérique interrompu (mer, lac, aéroport) ne garde que la partie entre deux autoroutes : aucun cul-de-sac */
+  for(const R of ringLines.slice()){if(R.closed)continue;const idx=[];for(const H of lines)if(H.ty==='hwy'&&!H.ring&&H.jEnds)for(const j of H.jEnds){const k=R.pts.findIndex(q=>Math.hypot(q[0]-j[0],q[1]-j[1])<1);if(k>=0)idx.push(k)}
+    if(idx.length<2){lines.splice(lines.indexOf(R),1);ringLines.splice(ringLines.indexOf(R),1);continue}R.pts=R.pts.slice(Math.min(...idx),Math.max(...idx)+1)}
   const hwyLines=lines.filter(L=>L.ty==='hwy');
   /* ---- routes de campagne et boulevards ---- */
   const inside=(x,z)=>{const q=urbAt(x,z);if(!q||q.f>1.6)return false;return onCityRoad(x,z)||!!cellXZ(x,z)};
@@ -11894,13 +11897,39 @@ function rdGen(){
   /* les boulevards rejoignent le périphérique */
   for(const L of lines.filter(L=>L.ty==='blvd'))for(const end of[0,1]){const e=end?L.pts[L.pts.length-1]:L.pts[0];const n=nearestOn(ringLines,e[0],e[1]);if(!n||n.d>260||n.d<12)continue;
     const st=Math.max(2,Math.ceil(n.d/30)),add=[];for(let s=1;s<=st;s++)add.push([e[0]+(n.p[0]-e[0])*s/st,e[1]+(n.p[1]-e[1])*s/st]);if(end)L.pts.push(...add);else L.pts.unshift(...add.reverse());RD.exits.push([n.p[0],n.p[1],'',1])}
+  /* un bout de boulevard qui ne touche rien est ramené en ville et raccordé à la rue la plus proche */
+  for(const L of lines.filter(L=>L.ty==='blvd'))for(const end of[0,1]){const P=L.pts;const e=end?P[P.length-1]:P[0];if(onCityRoad(e[0],e[1]))continue;
+    if(lines.some(M=>M!==L&&M.pts.some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<20)))continue;
+    while(P.length>4){const q=end?P[P.length-1]:P[0];if(cellXZ(q[0],q[1])&&!isWater(q[0],q[1]))break;if(end)P.pop();else P.shift()}
+    const q=end?P[P.length-1]:P[0];let best=null;for(let r=2;r<=90&&!best;r+=2)for(let a=0;a<32;a++){const x=q[0]+Math.cos(a/32*6.283)*r,z=q[1]+Math.sin(a/32*6.283)*r;if(onCityRoad(x,z)){best=[x,z];break}}
+    if(best){if(end)P.push(best);else P.unshift(best)}}
   /* une sortie par village longé */
   for(const u of SMALL){const n=nearestOn(hwyLines.filter(L=>!L.ring),u.x,u.z);if(!n||n.d>u.r*2.6)continue;if(linkNear(n.p[0],n.p[1],160))continue;
     const k=n.k;if(k<2||k>n.L.pts.length-3)continue;const rp=ramp(n.p,u.x,u.z,u.r*2.6);if(rp){lines.push({hw:4.5,ty:'ramp',pts:rp});RD.exits.push([n.p[0],n.p[1],u.d,0])}}
+  /* raccords : deux autoroutes bout à bout n'en font plus qu'une, avec un virage doux */
+  const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),qb=(a,c,b,t)=>[(1-t)*(1-t)*a[0]+2*(1-t)*t*c[0]+t*t*b[0],(1-t)*(1-t)*a[1]+2*(1-t)*t*c[1]+t*t*b[1]];
+  const bend=(a,b,m)=>{/* a finit au coin, b en part */if(a.length<=m+1||b.length<=m+1)return a.concat(b.slice(1));const P0=a[a.length-1-m],C=a[a.length-1],P2=b[m];const n=Math.max(3,Math.round((D(P0,C)+D(C,P2))/30));const bz=[];for(let i=1;i<n;i++)bz.push(qb(P0,C,P2,i/n));return a.slice(0,a.length-m).concat(bz,b.slice(m))};
+  for(let guard=0;guard<20;guard++){let did=false;
+    for(const A of lines){if(A.ty!=='hwy')continue;for(const B of lines){if(B===A||B.ty!=='hwy')continue;
+        for(const ea of[0,1])for(const eb of[0,1]){if(did)break;const pa=ea?A.pts[A.pts.length-1]:A.pts[0],pb=eb?B.pts[B.pts.length-1]:B.pts[0];if(D(pa,pb)>3)continue;
+          const a=ea?A.pts:A.pts.slice().reverse(),b=eb?B.pts.slice().reverse():B.pts;
+          /* plus l'angle est fermé, plus le virage commence tôt (pas d'épingle sur autoroute) */
+          const u=[a[a.length-1][0]-a[a.length-3][0],a[a.length-1][1]-a[a.length-3][1]],v=[b[2][0]-b[0][0],b[2][1]-b[0][1]];const cs=(u[0]*v[0]+u[1]*v[1])/((Math.hypot(...u)*Math.hypot(...v))||1);
+          let m=cs>.7?3:cs>0?6:10,res=null;for(;m>=3;m--){const t=bend(a,b,m);const seg=t.slice(Math.max(0,a.length-m-1),a.length+m+4);if(!seg.some(q=>near(q[0],q[1],30)&&!isWater(q[0],q[1])||isWater(q[0],q[1])&&!isWater(a[a.length-1][0],a[a.length-1][1]))){res=t;break}}
+          A.pts=res||bend(a,b,3);A.ring=A.ring||B.ring;A.jEnds=[];lines.splice(lines.indexOf(B),1);did=true}
+        if(did)break}if(did)break}
+    if(!did)break}
+  /* autoroute qui arrive en T sur une autre : échangeur en Y (deux bretelles qui s'insèrent en douceur) */
+  for(const H of lines.filter(L=>L.ty==='hwy')){for(const end of[0,1]){const P=end?H.pts:H.pts.slice().reverse();const e=P[P.length-1];
+      let R=null,rk=-1;for(const L of lines){if(L.ty!=='hwy')continue;for(let k=4;k<L.pts.length-4;k++){if(L===H&&(end?Math.abs(k-(H.pts.length-1)):k)<12)continue;if(D(L.pts[k],e)<4){R=L;rk=k;break}}if(R)break}
+      if(!R||P.length<6)continue;const P0=P[P.length-4];const mk=(k2)=>{const n=Math.max(4,Math.round((D(P0,e)+D(e,R.pts[k2]))/30));const o=[];for(let i=0;i<=n;i++)o.push(qb(P0,e,R.pts[k2],i/n));return o};
+      const k1=Math.min(R.pts.length-1,rk+4),k0=Math.max(0,rk-4);const b1=mk(k1),b0=mk(k0);
+      const np=P.slice(0,P.length-4).concat(b1);H.pts=end?np:np.reverse();
+      lines.push({hw:7,ty:'link',pts:b0})}}
   return lines}
 /* ---- enregistrement du réseau à la place de l'ancien ---- */
 function rdApply(lines){HWW.length=HWT.length=HPTS.length=0;HSEG.clear();RD.lines=lines;RD.ring.clear();
-  lines.forEach((L,hi)=>{HWW.push(L.hw);HWT.push(L.ty==='ramp'?'road':L.ty);HPTS.push(L.pts);if(L.ring)RD.ring.add(hi);
+  lines.forEach((L,hi)=>{HWW.push(L.hw);HWT.push(L.ty==='ramp'||L.ty==='link'?'road':L.ty);HPTS.push(L.pts);if(L.ring)RD.ring.add(hi);
     const pts=L.pts,m=L.hw+12;for(let k=0;k<pts.length-1;k++){const a=pts[k],b=pts[k+1];const seg={a,b,h:hi,k};const x0=Math.min(a[0],b[0])-m,x1=Math.max(a[0],b[0])+m,z0=Math.min(a[1],b[1])-m,z1=Math.max(a[1],b[1])+m;
       for(let i=Math.floor(x0/TT);i<=Math.floor(x1/TT);i++)for(let j=Math.floor(z0/TT);j<=Math.floor(z1/TT);j++){const key=i+','+j;if(!HSEG.has(key))HSEG.set(key,[]);HSEG.get(key).push(seg)}}});
   /* carrefours : bouts de route posés sur une autre, croisements */
@@ -11922,7 +11951,7 @@ function rdPrep(){RD.nrm=[];RD.cum=[];RD.pieces=new Map();
       const s=pts[Math.min(pts.length-1,i+1)],r=pts[Math.max(0,Math.min(pts.length-2,i))];const sx=s[0]-r[0],sz=s[1]-r[1],sl=Math.hypot(sx,sz)||1;const dot=Math.abs(tx*sx/sl+tz*sz/sl);n.push([-tz,tx,1/Math.max(.6,dot)])}
     RD.nrm[h]=n;RD.cum[h]=c})}
 /* une autre voie passe-t-elle ici ? (ouverture des glissières aux carrefours et bretelles) */
-function rdOther(h,x,z,m){const l=HSEG.get(Math.floor(x/TT)+','+Math.floor(z/TT));if(!l)return false;for(const s of l){if(s.h===h)continue;if(segDist(s,x,z)<HWW[s.h]+m)return true}return false}
+function rdOther(h,x,z,m,k){const l=HSEG.get(Math.floor(x/TT)+','+Math.floor(z/TT));if(!l)return false;for(const s of l){if(s.h===h&&(k===undefined||Math.abs(s.k-k)<8))continue;if(segDist(s,x,z)<HWW[s.h]+m)return true}return false}
 /* morceaux de terre-plein et de glissières d'un morceau de monde (rendu + collisions) */
 function rdPieces(ci,cj){const key=ci+','+cj;if(RD.pieces.has(key))return RD.pieces.get(key);const out={med:[],rail:[],wall:[],lamps:[],signs:[]};
   const hs=HSEG.get(key)||[];
@@ -11931,10 +11960,10 @@ function rdPieces(ci,cj){const key=ci+','+cj;if(RD.pieces.has(key))return RD.pie
     const n=Math.max(1,Math.round(L/5)),pl=L/n;const wetSeg=isWater(mx,mz);
     for(const[off,kind,m]of[[0,'med',3],[hw-.35,'rail',1.5],[-(hw-.35),'rail',1.5]]){let run=null;const flush=()=>{if(run){const l=run.t1-run.t0+.5,c=(run.t0+run.t1)/2;out[run.k].push({x:s.a[0]+tx*c+nx*off,z:s.a[1]+tz*c+nz*off,ry,len:l,off,h:s.h});run=null}};
       for(let i=0;i<n;i++){const t0=i*pl,t1=t0+pl,tc=(t0+t1)/2;const px=s.a[0]+tx*tc+nx*off,pz=s.a[1]+tz*tc+nz*off;const wet=isWater(px,pz)||isWater(s.a[0]+tx*tc,s.a[1]+tz*tc);
-        const k=kind==='rail'&&wet?'wall':kind;const gap=rdOther(s.h,px,pz,m)||(kind==='rail'&&!wet&&(cellXZ(px,pz)&&onCityRoad(px,pz)));
+        const k=kind==='rail'&&wet?'wall':kind;const gap=rdOther(s.h,px,pz,m,s.k)||(kind==='rail'&&!wet&&(cellXZ(px,pz)&&onCityRoad(px,pz)));
         if(gap||(run&&run.k!==k)){flush();if(gap)continue}
         if(!run)run={t0,t1,k};else run.t1=t1}flush()}
-    if(s.k%3===1&&!wetSeg&&!rdOther(s.h,mx,mz,8))out.lamps.push({x:mx,z:mz,ry,nx,nz,hw})}
+    if(s.k%3===1&&!wetSeg&&!rdOther(s.h,mx,mz,8,s.k))out.lamps.push({x:mx,z:mz,ry,nx,nz,hw})}
   /* panneaux de sortie : 70 m avant chaque bretelle, à droite, pour chaque sens */
   for(const j of RD.jct){if(Math.abs(j.x-ci*TT-TT/2)>TT*3||Math.abs(j.z-cj*TT-TT/2)>TT*3)continue;const[a,b]=j.h;const H=HWT[a]==='hwy'?a:HWT[b]==='hwy'?b:-1;const O=H===a?b:a;if(H<0||HWT[O]==='hwy'||j.cross)continue;
     const pts=HPTS[H];let bk=0,bd=1e9;for(let k=0;k<pts.length;k++){const d=Math.hypot(pts[k][0]-j.x,pts[k][1]-j.z);if(d<bd){bd=d;bk=k}}
@@ -11994,7 +12023,7 @@ function rdBuildTile(ci,cj,g){const hs=HSEG.get(ci+','+cj);if(!hs)return;const b
 function rdLane(h,lane){const t=HWT[h];return t==='hwy'?(lane?6.8:3.3):t==='blvd'?2.6:HWW[h]<5?2.1:2.3}
 function rdLoc(h,s){const C=RD.cum[h],P=HPTS[h];let lo=0,hi=C.length-2;while(lo<hi){const m=(lo+hi+1)>>1;if(C[m]<=s)lo=m;else hi=m-1}const a=P[lo],b=P[lo+1];const L=C[lo+1]-C[lo]||1;const u=Math.max(0,Math.min(1,(s-C[lo])/L));return{x:a[0]+(b[0]-a[0])*u,z:a[1]+(b[1]-a[1])*u,tx:(b[0]-a[0])/L,tz:(b[1]-a[1])/L}}
 function rdNext(c){const P=HPTS[c.h];const e=c.dir>0?P[P.length-1]:P[0];const l=HSEG.get(Math.floor(e[0]/TT)+','+Math.floor(e[1]/TT))||[];const cand=[];
-  for(const s of l){if(s.h===c.h||segDist(s,e[0],e[1])>HWW[s.h]+4)continue;if(cand.some(q=>q.h===s.h))continue;if(RD.lines[s.h].ty==='ramp')continue;
+  const ek=c.dir>0?P.length-2:0;for(const s of l){if(s.h===c.h&&Math.abs(s.k-ek)<8||segDist(s,e[0],e[1])>HWW[s.h]+4)continue;if(cand.some(q=>q.h===s.h&&Math.abs(q.s-RD.cum[s.h][s.k])<60))continue;if(RD.lines[s.h].ty==='ramp')continue;
     const[ax,az]=s.a,[bx,bz]=s.b;const dx=bx-ax,dz=bz-az,L2=dx*dx+dz*dz||1;const u=Math.max(0,Math.min(1,((e[0]-ax)*dx+(e[1]-az)*dz)/L2));cand.push({h:s.h,s:RD.cum[s.h][s.k]+Math.sqrt(L2)*u})}
   if(!cand.length)return false;const n=cand.find(q=>HWT[q.h]==='hwy')&&Math.random()<.8?pick(cand.filter(q=>HWT[q.h]==='hwy')):pick(cand);const C=RD.cum[n.h];
   c.h=n.h;c.s=n.s;c.dir=n.s<8?1:n.s>C[C.length-1]-8?-1:(Math.random()<.5?1:-1);c.lane=HWT[n.h]==='hwy'?c.lane:0;if(HWT[n.h]!=='hwy')c.v0=Math.min(c.v0,15);return true}
