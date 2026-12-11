@@ -12551,6 +12551,262 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-bclose],[d
     log(`Nouvelle tête : coupe ${hn}, couleur ${cn}${S.p.hair3.beard?', '+(P3BEARD.find(x=>x[0]===S.p.hair3.beard)||[0,''])[1].toLowerCase():''}. ${c} $.`,'good');try{vib(30)}catch(e){}
     try{P().disguiseUntil=Math.max(P().disguiseUntil||0,dayN()+1)}catch(e){}refreshPlayerTex();save();renderBarb();return}});
 
+/* ===================== RAGDOLL ACTIF (façon Euphoria) : titubations, chutes physiques, réactions aux impacts =====================
+   Le corps devient 14 points reliés par des longueurs fixes (physique de Verlet). Des « muscles » tirent ces points vers une pose
+   voulue : garder l'équilibre en titubant, se tenir la blessure, tendre les bras pour amortir la chute, battre des bras en l'air,
+   se tordre au sol. Les os du modèle 3D sont ensuite recalés sur les points à chaque image. */
+const RJ={hL:0,hR:1,sL:2,sR:3,nk:4,hd:5,eL:6,wL:7,eR:8,wR:9,kL:10,aL:11,kR:12,aR:13},RN=14,RH=1/60;
+const RRAD=[.09,.09,.085,.085,.07,.115,.05,.045,.05,.045,.06,.055,.06,.055];
+const RSRC=[[P3I.thL,0,0,0],[P3I.thR,0,0,0],[P3I.shL,0,0,0],[P3I.shR,0,0,0],[P3I.neck,0,0,0],[P3I.head,0,.13,0],[P3I.elL,0,0,0],[P3I.wrL,0,-.05,0],[P3I.elR,0,0,0],[P3I.wrR,0,-.05,0],[P3I.knL,0,0,0],[P3I.anL,0,0,0],[P3I.knR,0,0,0],[P3I.anR,0,0,0]];
+const RG={on:new Set(),pend:[],sk:null,M:P3B.map(()=>new THREE.Matrix4()),one:new THREE.Vector3(1,1,1),V:[],Q:[],lock:null,rest:null,last:0,patk:null,
+  F:{O:new THREE.Vector3(),X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()},Ft:{O:new THREE.Vector3(),X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()},tp:new Float32Array(RN*3),mt:new THREE.Matrix4()};
+for(let i=0;i<24;i++)RG.V.push(new THREE.Vector3());for(let i=0;i<8;i++)RG.Q.push(new THREE.Quaternion());
+const rgr=(a,b)=>a+Math.random()*(b-a);
+/* ---------- cinématique : positions des 14 points à partir des os ---------- */
+function rgFK(bones,out){const M=RG.M;for(let i=0;i<P3B.length;i++){const b=bones[i];M[i].compose(b.position,b.quaternion,RG.one);const pa=P3B[i][1];if(pa>=0)M[i].premultiply(M[pa])}
+  const v=RG.V[23];for(let j=0;j<RN;j++){const s=RSRC[j];v.set(s[1],s[2],s[3]).applyMatrix4(M[s[0]]);out[j*3]=v.x;out[j*3+1]=v.y;out[j*3+2]=v.z}return out}
+function rgSk(){if(RG.sk)return RG.sk;RG.sk=P3B.map(([,p,x,y,z])=>{const o=new THREE.Object3D();o.position.set(x,y,z);return o});RG.sk[P3I.shL].rotation.order=RG.sk[P3I.shR].rotation.order='YXZ';return RG.sk}
+function rgPoseFK(o,out){const sk=rgSk();p3Apply({bones:sk},o);return rgFK(sk,out)}
+function rgZero(){const o={};for(const k of P3K)o[k]=0;o.hipsY=P3HIP;return o}
+/* repère du bassin : origine entre les hanches, X vers la gauche, Y vers les épaules, Z vers l'avant */
+function rgFr(p,F){F.O.set((p[0]+p[3])/2,(p[1]+p[4])/2,(p[2]+p[5])/2);F.X.set(p[0]-p[3],p[1]-p[4],p[2]-p[5]);
+  F.Y.set((p[6]+p[9])/2-F.O.x,(p[7]+p[10])/2-F.O.y,(p[8]+p[11])/2-F.O.z).normalize();F.X.addScaledVector(F.Y,-F.X.dot(F.Y));if(F.X.lengthSq()<1e-9)F.X.set(1,0,0);F.X.normalize();F.Z.crossVectors(F.X,F.Y);return F}
+/* longueurs de repos et liaisons */
+function rgRest(){if(RG.rest)return RG.rest;const p=rgPoseFK(rgZero(),new Float32Array(RN*3));
+  const d=(a,b)=>Math.hypot(p[a*3]-p[b*3],p[a*3+1]-p[b*3+1],p[a*3+2]-p[b*3+2]);const C=[];const c=(a,b,s=1,lo=1,hi=1)=>C.push([a,b,d(a,b),s,lo,hi]);const J=RJ;
+  c(J.hL,J.hR);c(J.sL,J.sR);c(J.hL,J.sL);c(J.hR,J.sR);c(J.hL,J.sR);c(J.hR,J.sL);c(J.nk,J.sL);c(J.nk,J.sR);c(J.nk,J.hL);c(J.nk,J.hR);
+  c(J.hd,J.nk);c(J.hd,J.sL,.6,.86,1.1);c(J.hd,J.sR,.6,.86,1.1);
+  c(J.sL,J.eL);c(J.eL,J.wL);c(J.sL,J.wL,1,.3,1.01);c(J.sR,J.eR);c(J.eR,J.wR);c(J.sR,J.wR,1,.3,1.01);
+  c(J.hL,J.kL);c(J.kL,J.aL);c(J.hL,J.aL,1,.45,1.01);c(J.hR,J.kR);c(J.kR,J.aR);c(J.hR,J.aR,1,.45,1.01);
+  c(J.kL,J.kR,.5,.6,99);c(J.aL,J.aR,.5,.5,99);c(J.wL,J.hd,.5,.5,99);c(J.wR,J.hd,.5,.5,99);
+  const hipY=(p[1]+p[4])/2;RG.rest={C,p,hipY,torso:p[RJ.nk*3+1]-hipY,thigh:d(J.hL,J.kL),arm:d(J.sL,J.eL)};return RG.rest}
+
+/* ---------- un pas de simulation ---------- */
+function rgStep(R,h,W){const p=R.p,o=R.o,G=-11*h*h,dp=R.damp;let mv=0;
+  for(let i=0;i<RN*3;i+=3){const vx=(p[i]-o[i])*dp,vy=(p[i+1]-o[i+1])*dp,vz=(p[i+2]-o[i+2])*dp;o[i]=p[i];o[i+1]=p[i+1];o[i+2]=p[i+2];p[i]+=vx;p[i+1]+=vy+G;p[i+2]+=vz;const m=vx*vx+vy*vy+vz*vz;if(m>mv)mv=m}
+  R.mv=Math.max(R.mv*.9,Math.sqrt(mv));
+  if(R.str>0)rgMuscle(R,h);if(R.sup>0)rgSupport(R,h);
+  const C=RG.rest.C;
+  for(let it=0;it<6;it++){
+    for(let k=0;k<C.length;k++){const c=C[k];const a=c[0]*3,b=c[1]*3;let dx=p[b]-p[a],dy=p[b+1]-p[a+1],dz=p[b+2]-p[a+2];const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;let t=c[2];
+      if(c[4]!==c[5]){if(d<t*c[4])t*=c[4];else if(d>t*c[5])t*=c[5];else continue}const f=(d-t)/d*.5*c[3];dx*=f;dy*=f;dz*=f;p[a]+=dx;p[a+1]+=dy;p[a+2]+=dz;p[b]-=dx;p[b+1]-=dy;p[b+2]-=dz}
+    for(let i=0;i<RN;i++){const y=i*3+1;if(p[y]<RRAD[i])p[y]=RRAD[i]}
+    if(it===2||it===5)rgLimits(R)}
+  /* frottement au sol (faible pendant qu'il titube, pour que les pieds glissent en faisant des pas) */
+  for(let i=0;i<RN;i++){const x=i*3;if(p[x+1]>RRAD[i]+.006)continue;const fr=(i===RJ.aL||i===RJ.aR)?R.fr:Math.max(R.fr,.45);o[x]=p[x]-(p[x]-o[x])*(1-fr);o[x+2]=p[x+2]-(p[x+2]-o[x+2])*(1-fr);const vy=p[x+1]-o[x+1];if(vy<0)o[x+1]=p[x+1]+vy*.25}
+  /* murs, bâtiments, eau : le point revient où il était */
+  if(W&&typeof blocked==='function'){const e=W.elements;for(let i=0;i<RN;i++){const x=i*3;if(Math.abs(p[x]-o[x])+Math.abs(p[x+2]-o[x+2])<1e-5)continue;
+      const X=p[x],Y=p[x+1],Z=p[x+2];const wx=e[0]*X+e[4]*Y+e[8]*Z+e[12],wz=e[2]*X+e[6]*Y+e[10]*Z+e[14];if(blocked(wx,wz,.02)){p[x]=o[x];p[x+2]=o[x+2]}}}}
+/* articulations : genoux qui plient vers l'avant, cuisses et tête dans des cônes raisonnables */
+function rgLimits(R){const p=R.p,F=rgFr(p,RG.F),rs=RG.rest;const v=RG.V[0],w=RG.V[1];
+  for(const[h,k,a,side]of[[RJ.hL,RJ.kL,RJ.aL,1],[RJ.hR,RJ.kR,RJ.aR,-1]]){
+    v.set(p[k*3]-p[h*3],p[k*3+1]-p[h*3+1],p[k*3+2]-p[h*3+2]);const L=v.length()||1e-6;let dx=v.dot(F.X)/L,dy=v.dot(F.Y)/L,dz=v.dot(F.Z)/L;let bad=false;
+    if(dz<-.42){dz=-.42;bad=true}if(dy>.4){dy=.4;bad=true}if(dx*side<-.28){dx=-.28*side;bad=true}if(dx*side>.8){dx=.8*side;bad=true}
+    if(bad){w.copy(F.X).multiplyScalar(dx).addScaledVector(F.Y,dy).addScaledVector(F.Z,dz).normalize().multiplyScalar(L);p[k*3]=p[h*3]+w.x;p[k*3+1]=p[h*3+1]+w.y;p[k*3+2]=p[h*3+2]+w.z}
+    const mx=(p[h*3]+p[a*3])/2,my=(p[h*3+1]+p[a*3+1])/2,mz=(p[h*3+2]+p[a*3+2])/2;const q=(p[k*3]-mx)*F.Z.x+(p[k*3+1]-my)*F.Z.y+(p[k*3+2]-mz)*F.Z.z;
+    if(q<0){p[k*3]-=F.Z.x*q;p[k*3+1]-=F.Z.y*q;p[k*3+2]-=F.Z.z*q}}
+  /* coudes : quand le bras pend, l'avant-bras part vers l'avant */
+  for(const[s,e,wr]of[[RJ.sL,RJ.eL,RJ.wL],[RJ.sR,RJ.eR,RJ.wR]]){v.set(p[e*3]-p[s*3],p[e*3+1]-p[s*3+1],p[e*3+2]-p[s*3+2]).normalize();if(v.dot(F.Y)>-.5)continue;
+    const mx=(p[s*3]+p[wr*3])/2,my=(p[s*3+1]+p[wr*3+1])/2,mz=(p[s*3+2]+p[wr*3+2])/2;const q=(p[e*3]-mx)*F.Z.x+(p[e*3+1]-my)*F.Z.y+(p[e*3+2]-mz)*F.Z.z;if(q>0){p[e*3]-=F.Z.x*q;p[e*3+1]-=F.Z.y*q;p[e*3+2]-=F.Z.z*q}}
+  /* cou : la tête ne se replie pas à plus de ~70° */
+  const n=RJ.nk*3,hd=RJ.hd*3;v.set(p[hd]-p[n],p[hd+1]-p[n+1],p[hd+2]-p[n+2]);const L=v.length()||1e-6;v.divideScalar(L);const c=v.dot(F.Y);
+  if(c<.35){v.addScaledVector(F.Y,(.35-c)).normalize().multiplyScalar(L);p[hd]=p[n]+v.x;p[hd+1]=p[n+1]+v.y;p[hd+2]=p[n+2]+v.z}
+  void rs}
+/* muscles : chaque point est tiré vers la pose voulue, exprimée dans le repère du bassin */
+function rgMuscle(R,h){const p=R.p,o=R.o,t=R.tgt,F=rgFr(p,RG.F);const a=1-Math.exp(-R.str*16*h),kv=.8;
+  for(let i=5;i<RN;i++){const x=i*3;const tx=F.O.x+F.X.x*t[x]+F.Y.x*t[x+1]+F.Z.x*t[x+2],ty=F.O.y+F.X.y*t[x]+F.Y.y*t[x+1]+F.Z.y*t[x+2],tz=F.O.z+F.X.z*t[x]+F.Y.z*t[x+1]+F.Z.z*t[x+2];
+    const dx=(tx-p[x])*a,dy=(ty-p[x+1])*a,dz=(tz-p[x+2])*a;p[x]+=dx;p[x+1]+=dy;p[x+2]+=dz;o[x]+=dx*kv;o[x+1]+=dy*kv;o[x+2]+=dz*kv}}
+/* équilibre : le bassin est soutenu, le buste redressé (avec un peu d'avance dans le sens où il est poussé) */
+function rgSupport(R,h){const p=R.p,rs=RG.rest;const a=1-Math.exp(-R.sup*14*h);const Oy=(p[1]+p[4])/2,Ox=(p[0]+p[3])/2,Oz=(p[2]+p[5])/2;
+  const o=R.o,kv=.85;const mvp=(x,dx,dy,dz)=>{p[x]+=dx;p[x+1]+=dy;p[x+2]+=dz;o[x]+=dx*kv;o[x+1]+=dy*kv;o[x+2]+=dz*kv};
+  const dy=(R.supH-Oy)*a;mvp(0,0,dy,0);mvp(3,0,dy,0);
+  const n=RJ.nk*3;const tx=Ox+R.lean[0],tz=Oz+R.lean[1],ty=Oy+rs.torso;mvp(n,(tx-p[n])*a,(ty-p[n+1])*a,(tz-p[n+2])*a);
+  /* les pieds restent sous le bassin */
+  for(const k of[RJ.aL,RJ.aR]){const x=k*3;mvp(x,(Ox-p[x])*a*.25,0,(Oz-p[x+2])*a*.25)}}
+
+/* ---------- poses voulues ---------- */
+function rgTarget(R,pose,t){let o;
+  if(pose==='stag'){o=p3Pose({loc:'walk',up:null,full:null,punch:0,rec:0},t,R.ph);
+    if(R.clutch>0){o.shRx=-.55;o.shRy=0;o.shRz=.5;o.elR=-2.1;o.shLx=-.35;o.shLz=.75;o.elL=-.4}else if(R.clutch<0){o.shLx=-.55;o.shLy=0;o.shLz=-.5;o.elL=-2.1;o.shRx=-.35;o.shRz=-.75;o.elR=-.4}
+    else{o.shLz=.85;o.shRz=-.85;o.shLx=-.5+Math.sin(t*9)*.4;o.shRx=-.5-Math.sin(t*9)*.4;o.elL=o.elR=-.5}
+    o.hdRx=R.hdk||0;return o}
+  o=rgZero();
+  if(pose==='flail'){const w=t*10+R.seed;o.shLx=-1.3+Math.sin(w)*1.5;o.shRx=-1.3+Math.sin(w+2.3)*1.5;o.shLz=.7;o.shRz=-.7;o.elL=-.6;o.elR=-.8;o.thLx=Math.sin(w*.8)*.8-.3;o.thRx=-Math.sin(w*.8)*.8-.3;o.knL=1;o.knR=.8;o.hdRx=-.2}
+  else if(pose==='brace'){if(R.fwd){o.shLx=o.shRx=-1.5;o.shLz=.3;o.shRz=-.3;o.elL=o.elR=-.25;o.hdRx=-.5}else{o.shLx=o.shRx=.4;o.shLz=.8;o.shRz=-.8;o.elL=o.elR=-.3;o.hdRx=.55}o.knL=o.knR=.5;o.thLx=o.thRx=-.35}
+  else if(pose==='writhe'){const a=Math.sin(t*1.3+R.seed),b=Math.sin(t*.9+R.seed*2);o.thLx=-1.1+.35*a;o.thRx=-.7+.35*b;o.knL=1.6;o.knR=1.3+.3*a;o.shLx=-.6+.2*b;o.shRx=-.65;o.shLz=-.2;o.shRz=.2;o.elL=-2.1;o.elR=-2+.2*a;o.hdRx=.45;o.hdRy=.3*b}
+  return o}
+/* déroulé : titubation → chute (bras qui protègent) → au sol (mou si mort, se tord si sonné) */
+function rgSched(R,dt){const p=R.p,t=R.t;R.damp=.996;R.fr=R.gt>.3?.8:.6;R.sup=0;R.str=0;let pose=null;
+  const F=rgFr(p,RG.F);const nkY=p[RJ.nk*3+1],hip=Math.max(p[1],p[4]);const onG=R.gt>.3?nkY<.9:(nkY<.5&&hip<.4);
+  if(onG)R.gt+=dt;else if(R.gt<.4)R.gt=0;
+  if(F.Y.y<.75&&R.fwd==null){const yx=F.Y.x,yz=F.Y.z,zx=F.Z.x,zz=F.Z.z;R.fwd=yx*zx+yz*zz>0}
+  if(t<R.stag){const f=t/R.stag;R.sup=1-Math.pow(f,1.7);R.supH=RG.rest.hipY*(1-.4*f);R.fr=.12;R.str=.9-.45*f;pose='stag';
+    const vx=((p[0]+p[3])-(R.o[0]+R.o[3]))/2/RH,vz=((p[2]+p[5])-(R.o[2]+R.o[5]))/2/RH;const sp=Math.hypot(vx,vz);R.ph+=dt*(5+sp*7);
+    R.lean[0]=Math.max(-.3,Math.min(.3,vx*.18));R.lean[1]=Math.max(-.3,Math.min(.3,vz*.18))}
+  else if(R.mode==='dead'){const k=t-R.stag;if(!onG&&!R.limp&&k<.6){R.str=.35*(1-k/.6);pose='brace'}R.damp=.993}
+  else{if(!onG){if(R.air&&t<1.6&&nkY>.55){R.str=.45;pose='flail'}else{R.str=.55;pose='brace'}}
+    else if(R.mode==='ko'){R.str=R.gt<4?.24:R.gt<7?.12:0;pose=R.str?'writhe':null;R.damp=.985}
+    else{R.str=.18;pose='writhe';R.damp=.985}}
+  R.pose=pose;
+  if(R.str>0&&pose){const o=rgTarget(R,pose,t);const tp=rgPoseFK(o,RG.tp);const Ft=rgFr(tp,RG.Ft);const v=RG.V[2];
+    for(let i=0;i<RN;i++){const x=i*3;v.set(tp[x]-Ft.O.x,tp[x+1]-Ft.O.y,tp[x+2]-Ft.O.z);R.tgt[x]=v.dot(Ft.X);R.tgt[x+1]=v.dot(Ft.Y);R.tgt[x+2]=v.dot(Ft.Z)}}
+  /* immobile depuis un moment : on arrête de calculer */
+  if(t>R.stag+.5&&R.str<=.15&&R.mv<.0016){R.still+=dt;if(R.still>.6)R.sleep=true}else R.still=0}
+
+/* ---------- os du modèle recalés sur les points ---------- */
+function rgBasis(xh,up,q){const X=RG.V[3],Y=RG.V[4],Z=RG.V[5];Y.copy(up).normalize();X.copy(xh).addScaledVector(Y,-xh.dot(Y));if(X.lengthSq()<1e-9)X.set(1,0,0);X.normalize();Z.crossVectors(X,Y);RG.mt.makeBasis(X,Y,Z);return q.setFromRotationMatrix(RG.mt)}
+function rgSolve(I,R){const p=R.p,b=I.bones,V=RG.V,Q=RG.Q;const P=i=>V[6+i%12].set(p[i*3],p[i*3+1],p[i*3+2]);
+  const hL=P(RJ.hL).clone(),hR=P(RJ.hR).clone(),sL=P(RJ.sL).clone(),sR=P(RJ.sR).clone(),nk=P(RJ.nk).clone();
+  const mid=hL.clone().add(hR).multiplyScalar(.5),sm=sL.clone().add(sR).multiplyScalar(.5);
+  const qH=rgBasis(hL.clone().sub(hR),sm.clone().sub(mid),Q[0]);
+  b[1].position.set(0,.05,0).applyQuaternion(qH).add(mid);b[1].quaternion.copy(qH);
+  const qS=rgBasis(sL.clone().sub(sR),nk.clone().sub(mid),Q[1]);b[2].quaternion.copy(qH).invert().multiply(qS);b[3].quaternion.identity();
+  const hd=P(RJ.hd).clone();const qHd=rgBasis(V[20].set(1,0,0).applyQuaternion(qS),hd.sub(nk),Q[2]);b[4].quaternion.copy(qS).invert().multiply(qHd);
+  const down=V[21],dir=V[22];
+  const limb=(par,i0,i1,i2,bA,bB,bC)=>{const a=P(i0).clone(),m=P(i1).clone(),c=P(i2).clone();
+    down.set(0,-1,0).applyQuaternion(par);dir.copy(m).sub(a).normalize();const qA=Q[3].setFromUnitVectors(down,dir).multiply(par);
+    b[bA].quaternion.copy(par).invert().multiply(qA);
+    down.set(0,-1,0).applyQuaternion(qA);dir.copy(c).sub(m).normalize();const qB=Q[4].setFromUnitVectors(down,dir).multiply(qA);
+    b[bB].quaternion.copy(qA).invert().multiply(qB);b[bC].quaternion.identity()};
+  limb(qS,RJ.sL,RJ.eL,RJ.wL,P3I.shL,P3I.elL,P3I.wrL);limb(qS,RJ.sR,RJ.eR,RJ.wR,P3I.shR,P3I.elR,P3I.wrR);
+  limb(qH,RJ.hL,RJ.kL,RJ.aL,P3I.thL,P3I.knL,P3I.anL);limb(qH,RJ.hR,RJ.kR,RJ.aR,P3I.thR,P3I.knR,P3I.anR)}
+
+/* ---------- impulsions ---------- */
+const RG_POW={pistol:1,revolver:1.3,smg:1,rifle:1.5,shotgun:2.3,double:2.4,sniper:2.6,launcher:2.5,bat:1.5,axe:1.5,hammer:1.4,baton:1.2,blade:.9,knife:.8,nade:2};
+function rgLocal(hold,wx,wz,out){const q=hold.getWorldQuaternion(RG.Q[5]).invert();return out.set(wx,0,wz).applyQuaternion(q).setY(0).normalize()}
+function rgImpulse(R,hit,hold){if(!hit)return;hold.updateMatrixWorld(true);const o=R.o,p=R.p;const sc=hold.getWorldScale(RG.V[18]).y||1;
+  const add=(i,vx,vy,vz)=>{const x=i*3;o[x]-=vx*RH;o[x+1]-=vy*RH;o[x+2]-=vz*RH};const all=(vx,vy,vz)=>{for(let i=0;i<RN;i++)add(i,vx,vy,vz)};const d=RG.V[19];
+  if(hit.kind==='blast'){const c=hold.worldToLocal(RG.V[17].set(hit.sx,0,hit.sz));const mx=(p[0]+p[3])/2-c.x,mz=(p[2]+p[5])/2-c.z;const dl=Math.hypot(mx,mz)||.01;d.set(mx/dl,0,mz/dl);
+    const f=Math.max(0,1-dl*sc/7.5)*(hit.soft?.5:1);if(f<=0)return;for(let i=0;i<RN;i++){const r=.8+Math.random()*.4;add(i,d.x*(2+6*f)*r,(2.5+4.5*f)*r,d.z*(2+6*f)*r)}R.air=true}
+  else{rgLocal(hold,hit.wx,hit.wz,d);const k=hit.k||1;
+    if(hit.kind==='car'){const v=Math.min(8,Math.max(3,(hit.v||8)/sc));all(d.x*v*.6,1.5+v*.15,d.z*v*.6);for(const i of[RJ.kL,RJ.kR,RJ.aL,RJ.aR])add(i,d.x*v*.45,v*.22,d.z*v*.45);for(const i of[RJ.hd,RJ.nk,RJ.sL,RJ.sR])add(i,-d.x*v*.2,0,-d.z*v*.2);R.air=true}
+    else if(hit.kind==='melee'){all(d.x*.9*k,.3,d.z*.9*k);for(const i of[RJ.hd,RJ.nk])add(i,d.x*3*k,.4,d.z*3*k)}
+    else{all(d.x*.55*k,0,d.z*.55*k);if(hit.head){add(RJ.hd,d.x*4.5*k,.6,d.z*4.5*k);add(RJ.nk,d.x*1.5*k,0,d.z*1.5*k)}else for(const i of[RJ.sL,RJ.sR,RJ.nk])add(i,d.x*2.2*k,.2,d.z*2.2*k)}}
+  R.sleep=false;R.still=0}
+
+/* ---------- départ, relevé, arrêt ---------- */
+function rgStart(T,hold,mode,hit,srcBones,srcRag){rgRest();const R={p:new Float32Array(RN*3),o:null,tgt:new Float32Array(RN*3),mode,t:0,acc:0,stag:0,str:0,sup:0,supH:RG.rest.hipY,fr:.6,damp:.996,
+    still:0,sleep:false,gt:0,ph:0,seed:Math.random()*9,air:false,fwd:null,lean:[0,0],clutch:0,limp:false,mv:1,carCd:0,hold,I:T,durG:1.2,t0:T3.time};
+  if(srcRag){R.p.set(srcRag.p);R.o=new Float32Array(srcRag.o);R.air=srcRag.air;R.gt=srcRag.gt;R.fwd=srcRag.fwd}
+  else{rgFK(srcBones||T.bones,R.p);R.o=new Float32Array(R.p);
+    /* il marchait : il garde son élan */
+    const lv=T.lv;if(lv){const s=Math.min(5,Math.hypot(lv[0],lv[1]));if(s>.3){const d=rgLocal(hold,lv[0],lv[1],RG.V[16]);for(let i=0;i<RN;i++){R.o[i*3]-=d.x*s*.6*RH;R.o[i*3+2]-=d.z*s*.6*RH}}}
+    const kd=hit&&hit.kind;
+    if(!hit){R.stag=mode==='dead'?rgr(.3,.6):rgr(.45,.8)}
+    else if(kd==='shot'){if(hit.head&&mode==='dead'){R.stag=0;R.limp=true}else{R.stag=rgr(.3,.9)/((hit.k||1)>1.6?2:1);R.clutch=Math.random()<.65?(Math.random()<.5?1:-1):0}}
+    else if(kd==='melee'){R.stag=rgr(.2,.45);R.hdk=-.5}
+    rgImpulse(R,hit,hold)}
+  if(T.rag&&T.rag!==R)RG.on.delete(T.rag);T.rag=R;T.fl=null;T.gu=null;RG.on.add(R);
+  if(T.hold&&!T.hold.userData.corpse)T.hold.position.set(0,0,0);try{p3SetProp(T,null)}catch(e){}
+  T.mesh.frustumCulled=false;if(T.ol)T.ol.frustumCulled=false;rgSolve(T,R);return R}
+function rgStop(I){if(I.rag)RG.on.delete(I.rag);I.rag=null;I.gu=null;const b=I.bones;b[1].position.x=b[1].position.z=0;I.mesh.frustumCulled=true;if(I.ol)I.ol.frustumCulled=true}
+/* le corps a glissé : le perso (sa position logique) le rejoint */
+function rgRebase(I,g){const R=I.rag;if(!R||!g)return;const h=I.hold;g.updateMatrixWorld(true);const p=R.p,o=R.o;
+  const w=RG.V[17].set((p[0]+p[3])/2,0,(p[2]+p[5])/2);h.localToWorld(w);const dx=w.x-g.position.x,dz=w.z-g.position.z;if(dx*dx+dz*dz<.04)return;if(typeof blocked==='function'&&blocked(w.x,w.z,.25))return;
+  const W=[];for(let i=0;i<RN;i++){W.push(h.localToWorld(new THREE.Vector3(p[i*3],p[i*3+1],p[i*3+2])),h.localToWorld(new THREE.Vector3(o[i*3],o[i*3+1],o[i*3+2])))}
+  g.position.x+=dx;g.position.z+=dz;try{for(const c of T3.chars.values())if(c.g===g){if(c.tx!=null){c.tx=g.position.x;c.tz=g.position.z}break}}catch(e){}
+  g.updateMatrixWorld(true);for(let i=0;i<RN;i++){const a=h.worldToLocal(W[i*2]),b=h.worldToLocal(W[i*2+1]);p[i*3]=a.x;p[i*3+1]=a.y;p[i*3+2]=a.z;o[i*3]=b.x;o[i*3+1]=b.y;o[i*3+2]=b.z}
+  if(g===T3.player)RG.lock={x:g.position.x,z:g.position.z}}
+function rgGetUp(I,g){const R=I.rag;if(!R)return;rgRebase(I,g);rgSolve(I,R);const b=I.bones;I.gu={t:0,Q:b.map(x=>x.quaternion.clone()),H:b[1].position.clone()};
+  RG.on.delete(R);I.rag=null;I.cur=p3Pose({loc:'idle',up:null,full:'cower',punch:0,rec:0},0,0);I.mesh.frustumCulled=true;if(I.ol)I.ol.frustumCulled=true}
+function rgGUStep(I,g,dt){const G=I.gu;G.t+=dt;const k=Math.min(1,G.t/.6),f=k*k*(3-2*k);const b=I.bones,q=RG.Q[6];
+  for(let i=1;i<b.length;i++){q.copy(b[i].quaternion);b[i].quaternion.copy(G.Q[i]).slerp(q,f)}
+  b[1].position.set(G.H.x*(1-f),G.H.y+(b[1].position.y-G.H.y)*f,G.H.z*(1-f));if(k>=1)I.gu=null}
+/* une frame de simulation pour un corps */
+function rgUpdate(I,R,dt,hold){R.t+=dt;if(R.carCd>0)R.carCd-=dt;rgSched(R,dt);if(R.sleep)return;
+  hold.updateMatrixWorld(true);const W=hold.matrixWorld;R.acc+=dt;let n=0;while(R.acc>=RH&&n<5){rgStep(R,RH,W);R.acc-=RH;n++}if(n>=5)R.acc=0;rgSolve(I,R)}
+
+/* ---------- réaction sans chute : il encaisse (buste et tête qui partent, genoux qui plient, main sur la blessure, petit pas) ---------- */
+function rgFlinch(I,hit){if(!I.cur||!hit||hit.kind==='blast')return;const d=rgLocal(I.hold,hit.wx,hit.wz,RG.V[15]);const k=Math.min(2.2,hit.k||1)*(hit.kind==='melee'?1.25:1);
+  I.fl={t:0,wx:hit.wx,wz:hit.wz,k,side:Math.random()<.5?1:-1,head:!!hit.head};const c=I.cur;
+  c.spRx+=d.z*.55*k;c.spRz-=d.x*.45*k;c.hdRx+=d.z*(hit.head?1.3:.65)*k;c.hdRz-=d.x*.5*k;c.knL+=.4*k;c.knR+=.28*k;c.hipsY-=.05*k}
+function rgFlStep(I,g,dt){const F=I.fl;F.t+=dt;const t=F.t;if(t>1.1){I.fl=null;I.hold.position.set(0,0,0);return}
+  const e=Math.sin(Math.min(1,t/.28)*Math.PI/2)*Math.exp(-Math.max(0,t-.28)*3);const gs=g.scale.x||1,ry=g.rotation.y||0,c=Math.cos(ry),s=Math.sin(ry);
+  const lx=F.wx*c-F.wz*s,lz=F.wx*s+F.wz*c;const m=.3*Math.min(1.6,F.k)*e/gs;I.hold.position.set(lx*m,0,lz*m);
+  if(!I.propK&&!F.head&&t<.95){const a=Math.min(1,t/.12)*Math.min(1,(.95-t)/.3);const b=I.bones;const L=(o,v)=>o+(v-o)*a;
+    if(F.side>0){const r=b[P3I.shR].rotation;r.set(L(r.x,-.55),L(r.y,0),L(r.z,.5));b[P3I.elR].rotation.x=L(b[P3I.elR].rotation.x,-2.1)}
+    else{const r=b[P3I.shL].rotation;r.set(L(r.x,-.55),L(r.y,0),L(r.z,-.5));b[P3I.elL].rotation.x=L(b[P3I.elL].rotation.x,-2.1)}}}
+
+/* ---------- branchement sur la mise à jour des persos ---------- */
+{const _u=p3Update;p3Update=function(g,u,I,dt){const sp=u.sp;const ko=sp.material.rotation!==0;
+  /* vitesse au sol, pour garder l'élan dans la chute */
+  if(I.lpx!=null&&dt>0){const vx=(g.position.x-I.lpx)/dt,vz=(g.position.z-I.lpz)/dt;I.lv=Math.hypot(vx,vz)<20?[vx,vz]:null}I.lpx=g.position.x;I.lpz=g.position.z;
+  if(I.cur&&ko&&!I.wko&&!I.rag)rgStart(I,I.hold,'ko',rgRecent(I),null,null);
+  if(!ko&&I.wko&&I.rag&&I.rag.mode==='ko')rgGetUp(I,g);
+  I.wko=ko;const R=I.rag;
+  if(R){if(g===T3.player&&(T3.drive||T3.fly)){rgStop(I);return _u(g,u,I,dt)}
+    const vis=sp.visible!==false;if(I.hold.visible!==vis)I.hold.visible=vis;if(!vis)return;
+    const q=u.tex&&u.tex.q;if(q&&q!==I.q)p3SetQ(I,q);const tint=sp.material.color.getHex();if(tint!==I.tint){I.tint=tint;I.mesh.material=p3Mat(tint===0xffffff?null:tint)}
+    if(I.ol){const ov=OPTS.gq!=='bas';if(I.ol.visible!==ov)I.ol.visible=ov}
+    rgUpdate(I,R,dt,I.hold);
+    if(R.mode==='down'&&(R.gt>R.durG||R.t>4.5))rgGetUp(I,g);
+    else if(R.sleep&&!R.based&&R.mode==='ko'){R.based=true;rgRebase(I,g);rgSolve(I,R)}
+    return}
+  if(I.gu&&I.gu.t<.35&&(!u.p3m||!u.p3m.mv))u.p3m={mv:false,sp:1,m:'cower',t:T3.time};
+  _u(g,u,I,dt);
+  if(I.gu)rgGUStep(I,g,dt);
+  if(I.fl)rgFlStep(I,g,dt)}}
+function rgRecent(I){return I.hit&&T3.time-I.hit.t<1.2?I.hit:null}
+
+/* ---------- qui frappe, d'où, avec quoi ---------- */
+{const _rs=rtSwing;rtSwing=function(w,f){RG.patk={t:T3.time,w};return _rs.apply(this,arguments)}}
+if(typeof rtSwingAir==='function'){const _ra=rtSwingAir;rtSwingAir=function(w){RG.patk={t:T3.time,w};return _ra.apply(this,arguments)}}
+function rgCars(){const out=[];try{for(const m of T3.traffic||[]){const o=m&&(m.m||m);if(o&&o.position)out.push(o)}for(const c of (typeof GT!=='undefined'&&GT.pcars)||[])if(c.m)out.push(c.m)}catch(e){}return out}
+function rgCarNear(p,r){let best=null,bd=r;for(const m of rgCars()){if(!m.parent)continue;const d=Math.hypot(m.position.x-p.x,m.position.z-p.z);if(d<bd){bd=d;best=m}}return best}
+function rgOnHit(gr){const I=gr.userData.p3;if(!I)return;const p=gr.position;let hit=null;const t=T3.time;
+  if(gr===T3.player){if(T3.drive||T3.fly)return;const car=rgCarNear(p,3.6);
+    if(car){const dx=p.x-car.position.x,dz=p.z-car.position.z,L=Math.hypot(dx,dz)||1;hit={kind:'car',wx:dx/L,wz:dz/L,v:13,t};I.hit=hit;if(!I.rag){rgStart(I,I.hold,'down',hit);I.rag.durG=1.1;RG.lock={x:p.x,z:p.z}}return}
+    let best=null,bd=30;for(const c of T3.chars.values()){if(!c.g||!c.g.visible||c.ko)continue;const d=Math.hypot(c.g.position.x-p.x,c.g.position.z-p.z);if(d<bd){bd=d;best=c}}
+    if(!best)return;const dx=p.x-best.g.position.x,dz=p.z-best.g.position.z,L=Math.hypot(dx,dz)||1;hit={kind:bd<2.4?'melee':'shot',wx:dx/L,wz:dz/L,k:1,t,head:false}}
+  else{let sx,sz,kind='shot',k=1;const pa=RG.patk;
+    if(pa&&t-pa.t<.6){const pl=T3.player.position;sx=pl.x;sz=pl.z;const W=WEAP[pa.w]||{};const wk=WPK[pa.w];kind=W.ammo||W.gren?'shot':'melee';k=RG_POW[wk]||(kind==='melee'?.8:1)}
+    else{let best=null,bd=14;for(const c of T3.chars.values()){if(c.g===gr||!c.g.visible)continue;const d=Math.hypot(c.g.position.x-p.x,c.g.position.z-p.z);if(d<bd){bd=d;best=c}}
+      if(best){sx=best.g.position.x;sz=best.g.position.z;kind=bd<2.4?'melee':'shot'}else{const pl=T3.player.position;sx=pl.x;sz=pl.z}}
+    const dx=p.x-sx,dz=p.z-sz,L=Math.hypot(dx,dz)||1;hit={kind,wx:dx/L,wz:dz/L,k,t,head:kind==='shot'&&Math.random()<.22}}
+  I.hit=hit;
+  if(I.corpse&&I.corpse.rag&&t-I.corpse.rag.t0<.4){rgImpulse(I.corpse.rag,hit,I.corpse.hold);return}
+  if(I.rag){rgImpulse(I.rag,hit,I.hold);return}
+  rgFlinch(I,hit)}
+{const _fl=flash;flash=function(gr,col){_fl(gr,col);try{if(col!=null&&gr&&gr.userData&&((col>>16)&255)>180&&((col>>8)&255)<170)rgOnHit(gr)}catch(e){console.error(e)}}}
+/* renversé : il part dans le sens de la voiture */
+{const _ro=runOver;runOver=function(ch,speed){try{const I=ch&&ch.g&&ch.g.userData.p3;if(I&&T3.carMesh){const a=T3.cang!=null?T3.cang:T3.carMesh.rotation.y;let wx=Math.sin(a),wz=Math.cos(a);if((T3.cspd||0)<0){wx=-wx;wz=-wz}
+    I.hit={kind:'car',wx,wz,v:Math.abs(T3.cspd||speed||10),t:T3.time}}}catch(e){}return _ro.apply(this,arguments)}}
+/* explosion : souffle sur les corps et les persos proches */
+{const _bm=boom;boom=function(x,z){const r=_bm.apply(this,arguments);try{rgBoom(x,z)}catch(e){console.error(e)}return r}}
+function rgBoom(x,z){const t=T3.time;const hit={kind:'blast',sx:x,sz:z,t};
+  for(const g of P3.reg){const I=g.userData&&g.userData.p3;if(!I)continue;const d=Math.hypot(g.position.x-x,g.position.z-z);if(d>7.5)continue;if(I.rag)rgImpulse(I.rag,hit,I.hold);else I.hit=hit}
+  for(const C of P3.corpses){if(!C.rag||!C.hold.parent)continue;const d=Math.hypot(C.hold.position.x-x,C.hold.position.z-z);if(d<8)rgImpulse(C.rag,hit,C.hold)}
+  RG.pend.push({x,z,t})}
+
+/* ---------- cadavres : le corps continue sa chute là où il était ---------- */
+function rgCorpse(I,C){C.hold.userData.corpse=true;const hit=I.hit&&T3.time-I.hit.t<.6?I.hit:null;
+  if(I.rag){rgStart(C,C.hold,'dead',null,null,I.rag);RG.on.delete(I.rag);I.rag=null}else rgStart(C,C.hold,'dead',hit,I.bones,null);
+  if(C.rag&&I.rag==null&&hit&&hit.kind!=='shot'&&hit.kind!=='melee')C.rag.air=true;I.corpse=C}
+{const _gb=grBody;grBody=function(c,n,burnt){const I=c&&c.g&&c.g.userData&&c.g.userData.p3;const nb=P3.corpses.length;const r=_gb.apply(this,arguments);
+  try{if(I&&P3.corpses.length>nb){const C=P3.corpses[P3.corpses.length-1];const b=GR.bodies.find(x=>x.m===C.hold);C.pool=b&&b.pool;rgCorpse(I,C)}}catch(e){console.error(e)}return r}}
+/* sans gore : le corps tombe quand même, puis disparaît au bout d'un moment */
+{const _kn=killNpc;killNpc=function(n,o){let c0=null;try{c0=charOf(n)}catch(e){}const I=c0&&c0.g&&c0.g.userData.p3;const nb=P3.corpses.length;const r=_kn.apply(this,arguments);
+  try{if(I&&!n.alive&&P3.corpses.length===nb&&T3.world&&!(typeof grOn==='function'&&grOn())){const g=c0.g,p=g.position;const C=p3Make(I.q);C.hold.scale.copy(I.hold.scale).multiplyScalar(g.scale.x||1);
+      C.hold.position.set(p.x,0,p.z);C.hold.rotation.y=I.yaw;if(C.ol)C.ol.visible=OPTS.gq!=='bas';T3.world.add(C.hold);g.visible=false;C.expire=T3.time+25;P3.corpses.push(C);rgCorpse(I,C)}}catch(e){console.error(e)}return r}}
+
+/* ---------- chaque image : cadavres, souffle différé, voiture qui percute un corps, joueur au sol ---------- */
+function rgWorld(){const now=performance.now()/1000;let dt=now-(RG.last||now);RG.last=now;if(dt>.1)dt=.1;if(dt<=0)return;
+  /* souffle : les survivants proches sont projetés au sol un instant */
+  if(RG.pend.length){const L=RG.pend;RG.pend=[];for(const b of L)for(const g of P3.reg){const I=g.userData&&g.userData.p3;if(!I||I.rag||I.gu||!g.visible||!g.parent)continue;if(g.userData.sp.material.rotation!==0)continue;
+      const d=Math.hypot(g.position.x-b.x,g.position.z-b.z);const isP=g===T3.player;if(isP&&(T3.drive||T3.fly))continue;if(d>(isP?4.5:3.4))continue;
+      rgStart(I,I.hold,'down',{kind:'blast',sx:b.x,sz:b.z,t:b.t,soft:true});I.rag.durG=isP?1.1:1.5;if(isP)RG.lock={x:g.position.x,z:g.position.z}}}
+  /* cadavres */
+  for(const C of P3.corpses){const R=C.rag;if(!R||!C.hold.parent)continue;if(C.expire&&T3.time>C.expire){C.hold.parent.remove(C.hold);continue}
+    if(!R.sleep){rgUpdate(C,R,dt,C.hold);if(R.sleep&&C.pool&&C.pool.m&&C.pool.m.parent){const w=C.hold.localToWorld(RG.V[14].set((R.p[0]+R.p[3]+R.p[6]+R.p[9])/4,0,(R.p[2]+R.p[5]+R.p[8]+R.p[11])/4));C.pool.m.position.x=C.pool.x=w.x;C.pool.m.position.z=C.pool.z=w.z}}}
+  /* voiture du joueur qui percute un corps au sol */
+  if(T3.drive&&T3.carMesh&&Math.abs(T3.cspd||0)>3){const cm=T3.carMesh.position;const a=T3.cang!=null?T3.cang:T3.carMesh.rotation.y;let wx=Math.sin(a),wz=Math.cos(a);if(T3.cspd<0){wx=-wx;wz=-wz}
+    for(const R of RG.on){if(R.carCd>0||!R.hold.parent)continue;const w=R.hold.localToWorld(RG.V[13].set((R.p[0]+R.p[3])/2,0,(R.p[2]+R.p[5])/2));if(Math.hypot(w.x-cm.x,w.z-cm.z)>2.3)continue;
+      R.carCd=.7;rgImpulse(R,{kind:'car',wx,wz,v:Math.abs(T3.cspd)*.8,t:T3.time},R.hold);try{if(typeof grOn==='function'&&grOn())grSpray(w.x,.4,w.z,wx,wz,.8)}catch(e){}}}
+  /* ménage, et pas plus de 12 corps simulés à la fois */
+  let act=[];for(const R of RG.on){if(!R.hold.parent||(R.I&&!R.I.e)){RG.on.delete(R);continue}if(!R.sleep)act.push(R)}
+  if(act.length>12){act.sort((a,b)=>b.t-a.t);for(const R of act.slice(0,act.length-12))if(R.mode==='dead')R.sleep=true}}
+{const _tk=p3Tick;p3Tick=function(){try{const pl=T3.player,I=pl&&pl.userData&&pl.userData.p3;if(I&&(I.rag||I.gu)&&RG.lock&&!T3.drive){pl.position.x=RG.lock.x;pl.position.z=RG.lock.z}else if(I&&!I.rag&&!I.gu)RG.lock=null;rgWorld()}catch(e){console.error(e)}return _tk()}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
