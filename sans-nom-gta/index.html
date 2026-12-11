@@ -13688,9 +13688,9 @@ const DT_MISS=[`Aïe ! Mon genou !`,`Crampe ! CRAMPE !`,`C'était quoi ce bruit 
 const DT_NEI=[`Y'en a qui bossent demain !`,`On peut baisser le volume, là-haut ?!`,`Chéri… pourquoi on fait plus ça, nous ?`,`Seigneur Jésus…`,`Je filme pour TikTok !`,`Respect, mon gars.`,`J'appelle le syndic !`,`Les cadres tombent du mur !`];
 /* version « Contenu adulte » : plus salée */
 const DT_X={her:[`Oh putain… oui, comme ça !`,`T'arrête pas, t'arrête pas, T'ARRÊTE PAS !`,`Mais t'as fait quoi, toi ? Des stages ?`,`Les voisins vont connaître ton prénom ce soir !`,`Plus vite ! … Non, moins vite ! … Fais comme tu le sens !`,`Oh mon Dieu, oh mon Dieu, OH MON DIEU !`,`Je vais plus pouvoir danser demain…`,`T'as clairement pas bu que du café, toi !`,`Wouah… une vraie bête !`,`Ah ouais… t'étais pas monté pour discuter.`],
-  top:[`OUI ! OUIII ! PUTAIN, OUI !`,`Le lustre ! On s'en fout du lustre !`,`Je vois Dieu ! Il est tout rose !`,`Appelle les pompiers, je brûle !`],
+  top:[`OUI ! OUIII ! PUTAIN, OUI !`,`Je… je vais jouir !`,`Plus fort, les voisins ont pas encore tout entendu !`,`Ne t'arrête pas maintenant ou je te tue !`,`Le lustre ! On s'en fout du lustre !`,`Je vois Dieu ! Il est tout rose !`,`Appelle les pompiers, je brûle !`],
   miss:[`Aïe ! Ça, c'était mon coude.`,`Mais t'es nul ou quoi ?!`,`Pardon, ça m'arrive jamais… enfin, souvent.`,`Tu t'es endormi dessus ?!`,`Merde, la tête de lit !`,`C'est tout ? … Ah non, ça repart.`,`Crampe ! CRAMPE ! Bordel !`],
-  nei:[`Y'en a qui bossent demain, bande de lapins !`,`Chéri… pourquoi tu me fais plus ça, toi ?`,`Mon plafond se fissure !`,`Ils vont passer à travers le plancher !`,`Respect, mon gars. Respect.`,`Prenez une chambre ! … Ah, c'est déjà une chambre.`,`Je filme pour TikTok !`,`Mamie, ferme la fenêtre !`]};
+  nei:[`Y'en a qui bossent demain, bande de lapins !`,`Allez, finis-la, qu'on puisse dormir !`,`Chéri… pourquoi tu me fais plus ça, toi ?`,`Mon plafond se fissure !`,`Ils vont passer à travers le plancher !`,`Respect, mon gars. Respect.`,`Prenez une chambre ! … Ah, c'est déjà une chambre.`,`Je filme pour TikTok !`,`Mamie, ferme la fenêtre !`]};
 function dtSnd(k){if(typeof SND==='undefined'||!SND.on||!SND.ac)return;try{const ac=SND.ac,t=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
   if(k==='boing'){const o=ac.createOscillator();o.type='triangle';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(150,t+.22);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);o.start(t);o.stop(t+.26)}
   else{const b=ac.createBuffer(1,ac.sampleRate*.18|0,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=ac.createBufferSource();s.buffer=b;g.gain.value=.35;s.connect(g);s.start(t)}}catch(e){}}
@@ -13726,7 +13726,7 @@ function dtHC(D,done){const o=dtOverlay();o.innerHTML='';o.style.opacity=1;o.sty
       for(const h of G.hearts)if(!h.j&&G.t>h.at+.17){h.j=-1;G.miss++;G.combo=0;G.amb=Math.max(0,G.amb-9);G.crac=1;dtSnd('crac');if(G.herCd<=0||R()<.5){say('her',pick(LM),2.3);G.herCd=1.6}}
       G.hearts=G.hearts.filter(h=>G.t<h.at+.6);
       const want=Math.min(order.length,Math.floor(G.amb/100*13)+Math.min(4,G.miss>>1));if(want>G.lit){G.lit=want;if(G.neiCd<=0){say('n'+order[G.lit-1],pick(LN),2.4);G.neiCd=2.6}}
-      if(G.t>=T){const acc=G.tot?G.hits/G.tot*100:60;const sc=Math.round(acc*.55+G.amb*.45);G.end={t:0,sc};if(sc>=80){G.pig={y:0,v:0};say('her',`… Wow.`,3)}else if(sc<35){G.crac=2;dtSnd('crac');say('her',`… Mon lit !`,3)}}}
+      if(G.t>=T){const acc=G.tot?G.hits/G.tot*100:60;const sc=Math.round(acc*.55+G.amb*.45);G.end={t:0,sc};if(sc>=80){G.pig={y:0,v:0};say('her',AD?`JE VAIS JOUIIIR !`:`… Wow.`,3)}else if(sc<35){G.crac=2;dtSnd('crac');say('her',`… Mon lit !`,3)}}}
     else{G.end.t+=dt;if(G.end.t>3.6){finish(false);return}}
     for(const b of G.bub)b.t-=dt;G.bub=G.bub.filter(b=>b.t>0);G.pulse=Math.max(0,G.pulse-dt*4);G.crac=Math.max(0,G.crac-dt*2.5);
     /* décor */
