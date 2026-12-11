@@ -12585,15 +12585,20 @@ function rgRest(){if(RG.rest)return RG.rest;const p=rgPoseFK(rgZero(),new Float3
 function rgStep(R,h,W){const p=R.p,o=R.o,G=-11*h*h,dp=R.damp;let mv=0;
   for(let i=0;i<RN*3;i+=3){const vx=(p[i]-o[i])*dp,vy=(p[i+1]-o[i+1])*dp,vz=(p[i+2]-o[i+2])*dp;o[i]=p[i];o[i+1]=p[i+1];o[i+2]=p[i+2];p[i]+=vx;p[i+1]+=vy+G;p[i+2]+=vz;const m=vx*vx+vy*vy+vz*vz;if(m>mv)mv=m}
   R.mv=Math.max(R.mv*.9,Math.sqrt(mv));
-  if(R.str>0)rgMuscle(R,h);if(R.sup>0)rgSupport(R,h);
+  if(R.str>0)rgMuscle(R,h);if(R.sup>0)rgSupport(R,h);rgPin(R);
   const C=RG.rest.C;
   for(let it=0;it<6;it++){
     for(let k=0;k<C.length;k++){const c=C[k];const a=c[0]*3,b=c[1]*3;let dx=p[b]-p[a],dy=p[b+1]-p[a+1],dz=p[b+2]-p[a+2];const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;let t=c[2];
       if(c[4]!==c[5]){if(d<t*c[4])t*=c[4];else if(d>t*c[5])t*=c[5];else continue}const f=(d-t)/d*.5*c[3];dx*=f;dy*=f;dz*=f;p[a]+=dx;p[a+1]+=dy;p[a+2]+=dz;p[b]-=dx;p[b+1]-=dy;p[b+2]-=dz}
     for(let i=0;i<RN;i++){const y=i*3+1;if(p[y]<RRAD[i])p[y]=RRAD[i]}
-    if(it===2||it===5)rgLimits(R)}
+    if(it===2||it===5)rgLimits(R);rgPin(R)}
   /* frottement au sol (faible pendant qu'il titube, pour que les pieds glissent en faisant des pas) */
   for(let i=0;i<RN;i++){const x=i*3;if(p[x+1]>RRAD[i]+.006)continue;const fr=(i===RJ.aL||i===RJ.aR)?R.fr:Math.max(R.fr,.45);o[x]=p[x]-(p[x]-o[x])*(1-fr);o[x+2]=p[x+2]-(p[x+2]-o[x+2])*(1-fr);const vy=p[x+1]-o[x+1];if(vy<0)o[x+1]=p[x+1]+vy*.25}
+  /* voitures : le corps bute dessus, peut rouler sur le capot ou rester sur le toit */
+  if(R.cars&&R.cars.length)for(const B of R.cars)for(let i=0;i<RN;i++){const x=i*3,r=RRAD[i];if(p[x+1]>B.y1+r)continue;const dx=p[x]-B.cx,dz=p[x+2]-B.cz;const a=dx*B.fx+dz*B.fz,b=dx*B.rx+dz*B.rz;
+    if(Math.abs(a)>=B.hl+r||Math.abs(b)>=B.hw+r)continue;const pa=B.hl+r-Math.abs(a),pb=B.hw+r-Math.abs(b),py=B.y1+r-p[x+1];
+    if(py<=pa&&py<=pb){p[x+1]=B.y1+r;o[x]=p[x]-(p[x]-o[x])*.4;o[x+2]=p[x+2]-(p[x+2]-o[x+2])*.4;if(o[x+1]<p[x+1])o[x+1]=p[x+1]}
+    else if(pa<pb){const sg=a<0?-1:1;p[x]+=B.fx*pa*sg;p[x+2]+=B.fz*pa*sg}else{const sg=b<0?-1:1;p[x]+=B.rx*pb*sg;p[x+2]+=B.rz*pb*sg}}
   /* murs, bâtiments, eau : le point revient où il était */
   if(W&&typeof blocked==='function'){const e=W.elements;for(let i=0;i<RN;i++){const x=i*3;if(Math.abs(p[x]-o[x])+Math.abs(p[x+2]-o[x+2])<1e-5)continue;
       const X=p[x],Y=p[x+1],Z=p[x+2];const wx=e[0]*X+e[4]*Y+e[8]*Z+e[12],wz=e[2]*X+e[6]*Y+e[10]*Z+e[14];if(blocked(wx,wz,.02)){p[x]=o[x];p[x+2]=o[x+2]}}}}
@@ -12614,19 +12619,36 @@ function rgLimits(R){const p=R.p,F=rgFr(p,RG.F),rs=RG.rest;const v=RG.V[0],w=RG.
   void rs}
 /* muscles : chaque point est tiré vers la pose voulue, exprimée dans le repère du bassin */
 function rgMuscle(R,h){const p=R.p,o=R.o,t=R.tgt,F=rgFr(p,RG.F);const a=1-Math.exp(-R.str*16*h),kv=.8;
-  for(let i=5;i<RN;i++){const x=i*3;const tx=F.O.x+F.X.x*t[x]+F.Y.x*t[x+1]+F.Z.x*t[x+2],ty=F.O.y+F.X.y*t[x]+F.Y.y*t[x+1]+F.Z.y*t[x+2],tz=F.O.z+F.X.z*t[x]+F.Y.z*t[x+1]+F.Z.z*t[x+2];
+  for(let i=5;i<RN;i++){if(R.feet&&(i===RJ.aL||i===RJ.aR))continue;const x=i*3;const tx=F.O.x+F.X.x*t[x]+F.Y.x*t[x+1]+F.Z.x*t[x+2],ty=F.O.y+F.X.y*t[x]+F.Y.y*t[x+1]+F.Z.y*t[x+2],tz=F.O.z+F.X.z*t[x]+F.Y.z*t[x+1]+F.Z.z*t[x+2];
     const dx=(tx-p[x])*a,dy=(ty-p[x+1])*a,dz=(tz-p[x+2])*a;p[x]+=dx;p[x+1]+=dy;p[x+2]+=dz;o[x]+=dx*kv;o[x+1]+=dy*kv;o[x+2]+=dz*kv}}
 /* équilibre : le bassin est soutenu, le buste redressé (avec un peu d'avance dans le sens où il est poussé) */
 function rgSupport(R,h){const p=R.p,rs=RG.rest;const a=1-Math.exp(-R.sup*14*h);const Oy=(p[1]+p[4])/2,Ox=(p[0]+p[3])/2,Oz=(p[2]+p[5])/2;
   const o=R.o,kv=.85;const mvp=(x,dx,dy,dz)=>{p[x]+=dx;p[x+1]+=dy;p[x+2]+=dz;o[x]+=dx*kv;o[x+1]+=dy*kv;o[x+2]+=dz*kv};
   const dy=(R.supH-Oy)*a;mvp(0,0,dy,0);mvp(3,0,dy,0);
   const n=RJ.nk*3;const tx=Ox+R.lean[0],tz=Oz+R.lean[1],ty=Oy+rs.torso;mvp(n,(tx-p[n])*a,(ty-p[n+1])*a,(tz-p[n+2])*a);
-  /* les pieds restent sous le bassin */
-  for(const k of[RJ.aL,RJ.aR]){const x=k*3;mvp(x,(Ox-p[x])*a*.25,0,(Oz-p[x+2])*a*.25)}}
+  /* les pieds restent sous le bassin (s'il ne fait pas de pas) */
+  if(!R.feet)for(const k of[RJ.aL,RJ.aR]){const x=k*3;mvp(x,(Ox-p[x])*a*.25,0,(Oz-p[x+2])*a*.25)}}
+/* pieds posés : ils ne bougent plus ; pied qui fait un pas : trajectoire en arc */
+function rgPin(R){if(!R.feet)return;const p=R.p,o=R.o;for(const f of R.feet){let q=f.pin;const sw=R.sw&&R.sw.f===f?R.sw:null;
+  if(sw){const u=Math.min(1,sw.t/sw.dur);q=[sw.from[0]+(sw.to[0]-sw.from[0])*u,sw.from[1]+(sw.to[1]-sw.from[1])*u+Math.sin(u*Math.PI)*.13,sw.from[2]+(sw.to[2]-sw.from[2])*u]}
+  if(q){const x=f.i*3;p[x]=q[0];p[x+1]=q[1];p[x+2]=q[2];o[x]=q[0];o[x+1]=q[1];o[x+2]=q[2]}}}
+/* titubation : quand le corps part, un pied se lance pour le rattraper (point de capture) */
+function rgSteps(R,dt,F){const p=R.p;if(!R.feet)R.feet=[{i:RJ.aL,s:1,pin:null},{i:RJ.aR,s:-1,pin:null}];
+  for(const f of R.feet){const x=f.i*3;if(!f.pin&&!(R.sw&&R.sw.f===f)&&p[x+1]<RRAD[f.i]+.06)f.pin=[p[x],Math.max(RRAD[f.i],p[x+1]),p[x+2]]}
+  if(R.sw){R.sw.t+=dt;if(R.sw.t>=R.sw.dur){R.sw.f.pin=R.sw.to.slice();R.sw=null}return}
+  const pins=R.feet.filter(f=>f.pin);if(!pins.length||R.sup<.22||R.steps>=7)return;
+  const Ox=(p[0]+p[3])/2,Oz=(p[2]+p[5])/2;const vx=((p[0]+p[3])-(R.o[0]+R.o[3]))/2/RH,vz=((p[2]+p[5])-(R.o[2]+R.o[5]))/2/RH;
+  const Cx=Ox+vx*.3+R.lean[0]*.6,Cz=Oz+vz*.3+R.lean[1]*.6;let Sx=0,Sz=0;for(const f of pins){Sx+=f.pin[0];Sz+=f.pin[2]}Sx/=pins.length;Sz/=pins.length;
+  if(Math.hypot(Cx-Sx,Cz-Sz)<(pins.length>1?.15:.06))return;
+  let best=null,bd=-1;for(const f of R.feet){if(!f.pin)continue;const d=Math.hypot(f.pin[0]-Cx,f.pin[2]-Cz);if(d>bd){bd=d;best=f}}if(!best)return;
+  const sx=F.X.x,sz=F.X.z,sl=Math.hypot(sx,sz)||1;const tx=Cx+sx/sl*.1*best.s,tz=Cz+sz/sl*.1*best.s;
+  /* pas trop long : la jambe a sa longueur */
+  let dx=tx-Ox,dz=tz-Oz;const L=Math.hypot(dx,dz),mx=.55;const k=L>mx?mx/L:1;
+  R.sw={f:best,t:0,dur:rgr(.17,.24),from:best.pin.slice(),to:[Ox+dx*k,RRAD[best.i],Oz+dz*k]};best.pin=null;R.steps=(R.steps||0)+1}
 
 /* ---------- poses voulues ---------- */
 function rgTarget(R,pose,t){let o;
-  if(pose==='stag'){o=p3Pose({loc:'walk',up:null,full:null,punch:0,rec:0},t,R.ph);
+  if(pose==='stag'){o=rgZero();o.knL=o.knR=.25;o.thLx=o.thRx=-.12;o.thLz=.06;o.thRz=-.06;
     if(R.clutch>0){o.shRx=-.55;o.shRy=0;o.shRz=.5;o.elR=-2.1;o.shLx=-.35;o.shLz=.75;o.elL=-.4}else if(R.clutch<0){o.shLx=-.55;o.shLy=0;o.shLz=-.5;o.elL=-2.1;o.shRx=-.35;o.shRz=-.75;o.elR=-.4}
     else{o.shLz=.85;o.shRz=-.85;o.shLx=-.5+Math.sin(t*9)*.4;o.shRx=-.5-Math.sin(t*9)*.4;o.elL=o.elR=-.5}
     o.hdRx=R.hdk||0;return o}
@@ -12640,11 +12662,12 @@ function rgSched(R,dt){const p=R.p,t=R.t;R.damp=.996;R.fr=R.gt>.3?.8:.6;R.sup=0;
   const F=rgFr(p,RG.F);const nkY=p[RJ.nk*3+1],hip=Math.max(p[1],p[4]);const onG=R.gt>.3?nkY<.9:(nkY<.5&&hip<.4);
   if(onG)R.gt+=dt;else if(R.gt<.4)R.gt=0;
   if(F.Y.y<.75&&R.fwd==null){const yx=F.Y.x,yz=F.Y.z,zx=F.Z.x,zz=F.Z.z;R.fwd=yx*zx+yz*zz>0}
-  if(t<R.stag){const f=t/R.stag;R.sup=1-Math.pow(f,1.7);R.supH=RG.rest.hipY*(1-.4*f);R.fr=.12;R.str=.9-.45*f;pose='stag';
+  if(t<R.stag){const f=t/R.stag;R.sup=1-Math.pow(f,1.7);R.supH=RG.rest.hipY*(1-.4*f);R.fr=.12;R.str=.9-.45*f;pose='stag';rgSteps(R,dt,F);
     const vx=((p[0]+p[3])-(R.o[0]+R.o[3]))/2/RH,vz=((p[2]+p[5])-(R.o[2]+R.o[5]))/2/RH;const sp=Math.hypot(vx,vz);R.ph+=dt*(5+sp*7);
     R.lean[0]=Math.max(-.3,Math.min(.3,vx*.18));R.lean[1]=Math.max(-.3,Math.min(.3,vz*.18))}
-  else if(R.mode==='dead'){const k=t-R.stag;if(!onG&&!R.limp&&k<.6){R.str=.35*(1-k/.6);pose='brace'}R.damp=.993}
-  else{if(!onG){if(R.air&&t<1.6&&nkY>.55){R.str=.45;pose='flail'}else{R.str=.55;pose='brace'}}
+  else if(R.feet){R.feet=null;R.sw=null}
+  if(t>=R.stag&&R.mode==='dead'){const k=t-R.stag;if(!onG&&!R.limp&&k<.6){R.str=.35*(1-k/.6);pose='brace'}R.damp=.993}
+  else if(t>=R.stag){if(!onG){if(R.air&&t<1.6&&nkY>.55){R.str=.45;pose='flail'}else{R.str=.55;pose='brace'}}
     else if(R.mode==='ko'){R.str=R.gt<4?.24:R.gt<7?.12:0;pose=R.str?'writhe':null;R.damp=.985}
     else{R.str=.18;pose='writhe';R.damp=.985}}
   R.pose=pose;
@@ -12681,7 +12704,12 @@ function rgImpulse(R,hit,hold){if(!hit)return;hold.updateMatrixWorld(true);const
   else{rgLocal(hold,hit.wx,hit.wz,d);const k=hit.k||1;
     if(hit.kind==='car'){const v=Math.min(8,Math.max(3,(hit.v||8)/sc));all(d.x*v*.6,1.5+v*.15,d.z*v*.6);for(const i of[RJ.kL,RJ.kR,RJ.aL,RJ.aR])add(i,d.x*v*.45,v*.22,d.z*v*.45);for(const i of[RJ.hd,RJ.nk,RJ.sL,RJ.sR])add(i,-d.x*v*.2,0,-d.z*v*.2);R.air=true}
     else if(hit.kind==='melee'){all(d.x*.9*k,.3,d.z*.9*k);for(const i of[RJ.hd,RJ.nk])add(i,d.x*3*k,.4,d.z*3*k)}
-    else{all(d.x*.55*k,0,d.z*.55*k);if(hit.head){add(RJ.hd,d.x*4.5*k,.6,d.z*4.5*k);add(RJ.nk,d.x*1.5*k,0,d.z*1.5*k)}else for(const i of[RJ.sL,RJ.sR,RJ.nk])add(i,d.x*2.2*k,.2,d.z*2.2*k)}}
+    else{all(d.x*.5*k,0,d.z*.5*k);const z=hit.zone||(hit.head?'head':'torso');const sd=hit.side!=null?hit.side:(Math.random()<.5?1:-1);
+      if(z==='head'){add(RJ.hd,d.x*4.5*k,.6,d.z*4.5*k);add(RJ.nk,d.x*1.5*k,0,d.z*1.5*k)}
+      else if(z==='arm'){const a=sd>0?RJ.sL:RJ.sR,e=sd>0?RJ.eL:RJ.eR,w=sd>0?RJ.wL:RJ.wR;add(a,d.x*3*k,.1,d.z*3*k);add(e,d.x*2.4*k,.2,d.z*2.4*k);add(w,d.x*2*k,.3,d.z*2*k)}
+      else if(z==='leg'){const kn=sd>0?RJ.kL:RJ.kR,an=sd>0?RJ.aL:RJ.aR;add(kn,d.x*2.6*k,-.4,d.z*2.6*k);add(an,d.x*3.2*k,.3,d.z*3.2*k);
+        if(R.feet)for(const f of R.feet)if(f.i===an){f.pin=null;if(R.sw&&R.sw.f===f)R.sw=null}}
+      else for(const i of[RJ.sL,RJ.sR,RJ.nk])add(i,d.x*2.2*k,.2,d.z*2.2*k)}}
   R.sleep=false;R.still=0}
 
 /* ---------- départ, relevé, arrêt ---------- */
@@ -12693,7 +12721,11 @@ function rgStart(T,hold,mode,hit,srcBones,srcRag){rgRest();const R={p:new Float3
     const lv=T.lv;if(lv){const s=Math.min(5,Math.hypot(lv[0],lv[1]));if(s>.3){const d=rgLocal(hold,lv[0],lv[1],RG.V[16]);for(let i=0;i<RN;i++){R.o[i*3]-=d.x*s*.6*RH;R.o[i*3+2]-=d.z*s*.6*RH}}}
     const kd=hit&&hit.kind;
     if(!hit){R.stag=mode==='dead'?rgr(.3,.6):rgr(.45,.8)}
-    else if(kd==='shot'){if(hit.head&&mode==='dead'){R.stag=0;R.limp=true}else{R.stag=rgr(.3,.9)/((hit.k||1)>1.6?2:1);R.clutch=Math.random()<.65?(Math.random()<.5?1:-1):0}}
+    else if(kd==='shot'){const z=hit.zone||(hit.head?'head':'torso');const hv=(hit.k||1)>1.6;
+      if(z==='head'&&mode==='dead'){R.stag=0;R.limp=true}
+      else if(z==='leg'){R.stag=mode==='dead'?rgr(.15,.3):rgr(.25,.45);R.clutch=0}
+      else if(z==='arm'){R.stag=rgr(.45,.9)/(hv?1.6:1);R.clutch=hit.side!=null?-hit.side:0}
+      else{R.stag=(mode==='dead'?rgr(.55,1.35):rgr(.4,.8))/(hv?1.8:1);R.clutch=Math.random()<.7?(Math.random()<.5?1:-1):0}}
     else if(kd==='melee'){R.stag=rgr(.2,.45);R.hdk=-.5}
     rgImpulse(R,hit,hold)}
   if(T.rag&&T.rag!==R)RG.on.delete(T.rag);T.rag=R;T.fl=null;T.gu=null;RG.on.add(R);
@@ -12713,8 +12745,15 @@ function rgGUStep(I,g,dt){const G=I.gu;G.t+=dt;const k=Math.min(1,G.t/.6),f=k*k*
   for(let i=1;i<b.length;i++){q.copy(b[i].quaternion);b[i].quaternion.copy(G.Q[i]).slerp(q,f)}
   b[1].position.set(G.H.x*(1-f),G.H.y+(b[1].position.y-G.H.y)*f,G.H.z*(1-f));if(k>=1)I.gu=null}
 /* une frame de simulation pour un corps */
+function rgCarBoxes(R,hold){const out=[];const w=hold.localToWorld(RG.V[12].set((R.p[0]+R.p[3])/2,0,(R.p[2]+R.p[5])/2));const sc=hold.getWorldScale(RG.V[11]).x||1;const qi=hold.getWorldQuaternion(RG.Q[7]).invert();
+  const L=[];try{for(const m of T3.traffic||[])L.push(m&&(m.m||m));for(const m of T3.parked||[])L.push(m);if(typeof GT!=='undefined')for(const c of GT.pcars||[])L.push(c.m);if(T3.carMesh)L.push(T3.carMesh)}catch(e){}
+  for(const m of L){if(!m||!m.parent||!m.position)continue;const M=CARM[(m.userData||{}).model];if(!M||M.moto||!M.w)continue;if(Math.hypot(m.position.x-w.x,m.position.z-w.z)>7)continue;
+    const r=m.rotation.y;const f=RG.V[10].set(Math.sin(r),0,Math.cos(r)).applyQuaternion(qi);const rt=RG.V[9].set(Math.cos(r),0,-Math.sin(r)).applyQuaternion(qi);
+    const box=(off,hl,hw,top)=>{const c=hold.worldToLocal(RG.V[8].set(m.position.x+Math.sin(r)*off,0,m.position.z+Math.cos(r)*off));out.push({cx:c.x,cz:c.z,fx:f.x,fz:f.z,rx:rt.x,rz:rt.z,hl:hl/sc,hw:hw/sc,y1:top/sc})};
+    const hood=(M.h||.72)+.38;box(0,M.l/2,M.w/2,hood);if(M.cab)box(M.cab[3]||0,M.cab[2]/2,M.cab[0]/2,hood+M.cab[1])}
+  return out}
 function rgUpdate(I,R,dt,hold){R.t+=dt;if(R.carCd>0)R.carCd-=dt;rgSched(R,dt);if(R.sleep)return;
-  hold.updateMatrixWorld(true);const W=hold.matrixWorld;R.acc+=dt;let n=0;while(R.acc>=RH&&n<5){rgStep(R,RH,W);R.acc-=RH;n++}if(n>=5)R.acc=0;rgSolve(I,R)}
+  R.cars=rgCarBoxes(R,hold);hold.updateMatrixWorld(true);const W=hold.matrixWorld;R.acc+=dt;let n=0;while(R.acc>=RH&&n<5){rgStep(R,RH,W);R.acc-=RH;n++}if(n>=5)R.acc=0;rgSolve(I,R)}
 
 /* ---------- réaction sans chute : il encaisse (buste et tête qui partent, genoux qui plient, main sur la blessure, petit pas) ---------- */
 function rgFlinch(I,hit){if(!I.cur||!hit||hit.kind==='blast')return;const d=rgLocal(I.hold,hit.wx,hit.wz,RG.V[15]);const k=Math.min(2.2,hit.k||1)*(hit.kind==='melee'?1.25:1);
@@ -12762,10 +12801,13 @@ function rgOnHit(gr){const I=gr.userData.p3;if(!I)return;const p=gr.position;let
     if(pa&&t-pa.t<.6){const pl=T3.player.position;sx=pl.x;sz=pl.z;const W=WEAP[pa.w]||{};const wk=WPK[pa.w];kind=W.ammo||W.gren?'shot':'melee';k=RG_POW[wk]||(kind==='melee'?.8:1)}
     else{let best=null,bd=14;for(const c of T3.chars.values()){if(c.g===gr||!c.g.visible)continue;const d=Math.hypot(c.g.position.x-p.x,c.g.position.z-p.z);if(d<bd){bd=d;best=c}}
       if(best){sx=best.g.position.x;sz=best.g.position.z;kind=bd<2.4?'melee':'shot'}else{const pl=T3.player.position;sx=pl.x;sz=pl.z}}
-    const dx=p.x-sx,dz=p.z-sz,L=Math.hypot(dx,dz)||1;hit={kind,wx:dx/L,wz:dz/L,k,t,head:kind==='shot'&&Math.random()<.22}}
+    const dx=p.x-sx,dz=p.z-sz,L=Math.hypot(dx,dz)||1;hit={kind,wx:dx/L,wz:dz/L,k,t,head:kind==='shot'&&Math.random()<.15}
+    const z=typeof GN!=='undefined'&&GN.zone&&GN.zone.g===gr&&T3.time-GN.zone.t<.1?GN.zone:null;
+    if(z){hit.zone=z.zone;hit.head=z.zone==='head';hit.side=z.side;hit.down=!!z.down;if(z.heavy)hit.k=Math.max(hit.k,2.2);if(z.wx!=null){hit.wx=z.wx;hit.wz=z.wz}}}
   I.hit=hit;
   if(I.corpse&&I.corpse.rag&&t-I.corpse.rag.t0<.4){rgImpulse(I.corpse.rag,hit,I.corpse.hold);return}
-  if(I.rag){rgImpulse(I.rag,hit,I.hold);return}
+  if(I.rag){const R=I.rag;rgImpulse(R,hit,I.hold);if(R.t<R.stag&&hit.kind==='shot'&&hit.zone!=='head')R.stag=Math.max(R.stag,Math.min(R.t+rgr(.3,.55),2.4));else if(hit.zone==='head'&&R.mode==='dead'){R.stag=Math.min(R.stag,R.t);R.limp=true}return}
+  if(hit.down){rgStart(I,I.hold,'down',hit);I.rag.durG=rgr(.7,1.5);return}
   rgFlinch(I,hit)}
 {const _fl=flash;flash=function(gr,col){_fl(gr,col);try{if(col!=null&&gr&&gr.userData&&((col>>16)&255)>180&&((col>>8)&255)<170)rgOnHit(gr)}catch(e){console.error(e)}}}
 /* renversé : il part dans le sens de la voiture */
@@ -12806,6 +12848,108 @@ function rgWorld(){const now=performance.now()/1000;let dt=now-(RG.last||now);RG
   let act=[];for(const R of RG.on){if(!R.hold.parent||(R.I&&!R.I.e)){RG.on.delete(R);continue}if(!R.sleep)act.push(R)}
   if(act.length>12){act.sort((a,b)=>b.t-a.t);for(const R of act.slice(0,act.length-12))if(R.mode==='dead')R.sleep=true}}
 {const _tk=p3Tick;p3Tick=function(){try{const pl=T3.player,I=pl&&pl.userData&&pl.userData.p3;if(I&&(I.rag||I.gu)&&RG.lock&&!T3.drive){pl.position.x=RG.lock.x;pl.position.z=RG.lock.z}else if(I&&!I.rag&&!I.gu)RG.lock=null;rgWorld()}catch(e){console.error(e)}return _tk()}}
+
+/* ===================== TIR LOCALISÉ : la balle part du viseur, la tête tue, les jambes font tomber =====================
+   Vue 3e/1re personne : un rayon part de la caméra par le centre du viseur (avec la dispersion de l'arme), il touche les vraies
+   parties du corps 3D (tête, cou, buste, bras, avant-bras, cuisses, tibias) et s'arrête sur les murs.
+   Dégâts selon la zone : tête = mort, buste = gros dégâts (gilet pour flics et corpos), bras = désarme parfois, jambe = fait tomber.
+   Vue de dessus : pas de viseur, la zone est tirée au sort (la compétence de tir aide à viser la tête). */
+const GN={pre:null,zone:null,xt:0,xr:null,shot:false,fired:false,roll:null};
+const GN_K={pistol:1.6,revolver:1.75,smg:1.45,rifle:1.65,shotgun:2.3,double:2.4,sniper:2.9,knife:1.3};
+const GN_SPR={pistol:.016,revolver:.013,smg:.032,rifle:.02,shotgun:.046,double:.055,sniper:.03,knife:.022};
+const GN_PEL={shotgun:8,double:10};
+const GN_ZM={head:1,torso:1,arm:.5,leg:.6};
+function gnKind(w){const W=WEAP[w]||{};return WPK[w]||(W.thrown?'knife':'pistol')}
+function gnSpecial(W){return !W||!W.gun||W.stun||W.gren||W.flash||W.fire||W.rocket||(typeof GXSPEC==='function'&&GXSPEC(W))}
+/* ---------- zones du corps à partir du squelette 3D ---------- */
+function gnParts(c){const g=c.g,I=c.corpse||(g.userData&&g.userData.p3);const out=[];
+  if(I&&I.hold&&I.bones&&(I.e||c.corpse)){g.updateMatrixWorld(true);const s=I.hold.getWorldScale(new THREE.Vector3()).x;const b=I.bones;
+    const P=(i,x=0,y=0,z=0)=>new THREE.Vector3(x,y,z).applyMatrix4(b[i].matrixWorld);const seg=(a,c2,r,z)=>out.push([a,c2,r*s,z]);
+    const hd=P(P3I.head,0,.12,.01);out.push([hd,hd,.15*s,'head']);seg(P(P3I.neck),P(P3I.head),.065,'head');
+    seg(P(P3I.hips,0,-.04,0),P(P3I.neck,0,-.03,0),.175,'torso');
+    for(const[sh,el,wr]of[[P3I.shL,P3I.elL,P3I.wrL],[P3I.shR,P3I.elR,P3I.wrR]]){seg(P(sh),P(el),.07,'arm');seg(P(el),P(wr,0,-.08,0),.06,'arm')}
+    for(const[th,kn,an]of[[P3I.thL,P3I.knL,P3I.anL],[P3I.thR,P3I.knR,P3I.anR]]){seg(P(th),P(kn),.09,'leg');seg(P(kn),P(an,0,-.04,.03),.075,'leg')}}
+  else{const p=g.position,s=g.scale.x||1;const v=(y)=>new THREE.Vector3(p.x,y*s,p.z);out.push([v(2.75),v(2.75),.3*s,'head']);out.push([v(1.4),v(2.4),.42*s,'torso']);out.push([v(.15),v(1.3),.35*s,'leg'])}
+  return out}
+/* distance d'un rayon à un segment épais : renvoie la distance d'entrée ou -1 */
+function gnRay(O,D,A,B,r){const vx=B.x-A.x,vy=B.y-A.y,vz=B.z-A.z,wx=O.x-A.x,wy=O.y-A.y,wz=O.z-A.z;
+  const b=D.x*vx+D.y*vy+D.z*vz,c=vx*vx+vy*vy+vz*vz,d=D.x*wx+D.y*wy+D.z*wz,e=vx*wx+vy*wy+vz*wz;
+  let t=0;if(c>1e-9){const den=c-b*b;t=den>1e-9?(e-b*d)/den:e/c;t=Math.max(0,Math.min(1,t))}
+  let s=t*b-d;if(s<0){s=0;t=c>1e-9?Math.max(0,Math.min(1,e/c)):0}
+  const px=O.x+D.x*s-(A.x+vx*t),py=O.y+D.y*s-(A.y+vy*t),pz=O.z+D.z*s-(A.z+vz*t);const q=px*px+py*py+pz*pz;if(q>r*r)return -1;return Math.max(0,s-Math.sqrt(r*r-q))}
+/* un mur entre le tireur et la cible ? */
+function gnWall(O,D,t0,t1){if(typeof blocked!=='function')return false;const top=T3.world3?3.2:1.15;for(let t=Math.max(0,t0);t<t1-.25;t+=.3){const y=O.y+D.y*t;if(y<0)return true;if(y>top)continue;if(blocked(O.x+D.x*t,O.z+D.z*t,0))return true}return false}
+function gnJit(D,a){if(a<=0)return D.clone();const u=Math.abs(D.y)<.9?new THREE.Vector3(0,1,0):new THREE.Vector3(1,0,0);const X=new THREE.Vector3().crossVectors(D,u).normalize(),Y=new THREE.Vector3().crossVectors(X,D);
+  const r=a*Math.sqrt(Math.random()),th=Math.random()*6.283;return D.clone().addScaledVector(X,Math.cos(th)*r).addScaledVector(Y,Math.sin(th)*r).normalize()}
+function gnSpread(w){const k=gnKind(w);let s=GN_SPR[k]||.02;if(GN_PEL[k])return s;const sk=(P().sk&&P().sk.tir)||0;s*=Math.max(.45,1-.07*sk);
+  try{if(typeof VM!=='undefined'&&VM.ads>.7)s*=.4}catch(e){}if((T3.walkV||0)>1.5)s*=1.7;if(T3.view==='fps')s*=.85;return s}
+/* le tir : quelles parties de qui sont touchées */
+function gnCast(w,exact){const W=WEAP[w]||{};const k=gnKind(w);const O=CAM3.getWorldPosition(new THREE.Vector3()),D0=CAM3.getWorldDirection(new THREE.Vector3());
+  const rng=Math.max(24,(W.range||9)*3);const pl=T3.player.position;const tp=Math.max(0,(pl.x-O.x)*D0.x+(1.3-O.y)*D0.y+(pl.z-O.z)*D0.z);
+  const cand=[];const add=(c)=>{if(!c||!c.g||!c.g.visible||!c.g.parent||c.g===T3.player)return;const dx=c.g.position.x-O.x,dz=c.g.position.z-O.z;const al=dx*D0.x+dz*D0.z;if(al<0||al>rng+tp+2)return;
+    const lat=Math.hypot(dx-D0.x*al,dz-D0.z*al);if(lat>2.2+al*.1)return;cand.push({c,parts:gnParts(c)})};
+  for(const c of T3.chars.values()){if(c.ko||!c.n||!c.n.alive)continue;add(c)}if(T3.world3)for(const a of T3.amb)add(a);
+  /* corps encore en train de tomber : on peut les cribler (danse des balles) */
+  if(typeof P3!=='undefined'&&P3.corpses)for(const C of P3.corpses)if(C.rag&&!C.rag.sleep&&C.rag.t<3.5&&C.hold&&C.bones)add({corpse:C,g:C.hold});
+  const n=GN_PEL[k]||1,spr=exact?0:gnSpread(w);const hits=new Map();
+  for(let i=0;i<n;i++){const D=exact&&n===1?D0:gnJit(D0,exact?Math.min(spr,.02):spr);let best=null,bt=rng+tp,bz=null;
+    for(const C of cand)for(const q of C.parts){const t=gnRay(O,D,q[0],q[1],q[2]);if(t>=0&&t<bt&&t>tp-.3){bt=t;best=C;bz=q[3]}}
+    if(!best||gnWall(O,D,tp,bt))continue;const h=hits.get(best.c)||{c:best.c,n:0,zones:[],dist:bt-tp,wx:D.x,wz:D.z};h.n++;h.zones.push(bz);hits.set(best.c,h)}
+  const L=[...hits.values()].sort((a,b)=>b.n-a.n);return{hits:L,n,k}}
+function gnZone(h){if(h.zones.includes('head'))return'head';const c={};for(const z of h.zones)c[z]=(c[z]||0)+1;let best='torso',bn=0;for(const z in c)if(c[z]>bn){bn=c[z];best=z}return best}
+function gnZoneRand(){const sk=(P().sk&&P().sk.tir)||0;const r=Math.random();if(r<.08+sk*.015)return'head';if(r<.24)return'arm';if(r<.42)return'leg';return'torso'}
+/* dégâts : la tête tue, le reste dépend de l'arme et de la distance */
+function gnDmg(w,zone,n,frac,dist){const W=WEAP[w]||{};const k=gnKind(w);if(zone==='head'&&!W.stun)return 999;
+  let d=(3.5*(W.n||2)+(W.b||0))*(GN_K[k]||1.5)*(GN_ZM[zone]||1)*frac*(.85+Math.random()*.3);
+  if(dist!=null&&dist>(W.range||9)*1.6)d*=.75;if(zone==='torso'&&n&&(n.fac==='ncpd'||n.fac==='arasaka'||n.role==='flic'))d*=.7;return Math.max(1,Math.round(d))}
+/* balle dans un corps qui s'effondre : il encaisse, titube encore un peu (façon GTA IV) */
+function gnCorpseHit(h,w){const C=h.c.corpse,R=C&&C.rag;if(!R||R.sleep)return;const zone=gnZone(h);const k=gnKind(w);
+  const hit={kind:'shot',wx:h.wx,wz:h.wz,k:(typeof RG_POW!=='undefined'&&RG_POW[k])||1,t:T3.time,zone,side:Math.random()<.5?1:-1,head:zone==='head'};
+  rgImpulse(R,hit,C.hold);if(zone==='head'){R.stag=Math.min(R.stag,R.t);R.limp=true}else if(R.t<R.stag+.2&&!R.limp)R.stag=Math.max(R.stag,Math.min(R.t+.25+Math.random()*.2,2.6));
+  try{const p=C.hold.position;if(typeof splat==='function'&&Math.random()<.5)splat(p.x+(Math.random()-.5),p.z+(Math.random()-.5))}catch(e){}}
+/* appliquer la blessure */
+function gnApply(c,zone,dmg,w,o={}){if(!c)return;if(T3.world3&&T3.amb.includes(c))ambConvert(c);let n=c.n;if(!n)return;if(n.tmp)promote(n);n=c.n;if(!n||!n.alive)return;
+  const F=S.fight;if(F&&!F.en.includes(n.id))F.en.push(n.id);const W=WEAP[w]||{};const p=c.g.position;
+  n.hp-=dmg;const alive=n.hp>0;const heavy=!!o.heavy;
+  GN.zone={g:c.g,zone,t:T3.time,heavy,side:Math.random()<.5?1:-1,down:alive&&((zone==='leg'&&Math.random()<.6)||(heavy&&zone==='torso'&&Math.random()<.5)),wx:o.wx,wz:o.wz};
+  floatTxt(p,zone==='head'?'TÊTE':'-'+dmg+(zone==='leg'?' jambe':zone==='arm'?' bras':''),zone==='head'?'#ff4a4a':zone==='torso'?'#ffffff':'#ffd08a');
+  RG.patk={t:T3.time,w};flash(c.g,0xff6060);
+  if(!alive){const x=p.x,z=p.z;downNpc(n,W.lethal,W);if(!n.alive)splat(x,z);sfx('down');syncChars();return}
+  if(zone==='arm'&&Math.random()<.45){c.cd=(c.cd||0)+2.4;floatTxt(p,'DÉSARMÉ','#f2c94c')}else c.cd=(c.cd||0)+(zone==='leg'?1.2:zone==='torso'?.45:.3);
+  if(GN.zone.down)c.cd=(c.cd||0)+2.2;
+  if(F&&n.traits&&n.traits.includes('lâche')&&n.hp<n.hpMax/2&&Math.random()<.4){log(`${nm(n)} détale comme un lapin.`,'warn');F.en=F.en.filter(id=>id!==n.id);n.ko={loc:'fui',until:S.min+180};try{nextTarget()}catch(e){}syncChars()}}
+/* pendant un tir : la vieille mécanique (dés, portée, cible au plus près du viseur) est neutralisée, on garde le reste (munitions, son, recul, police…) */
+function gnPatch(target){const sv={aimScore,rtRoll,floatTxt,sfx};GN.fired=false;GN.roll=null;GN.shot=false;
+  if(target!==undefined)aimScore=function(g){return target&&g===target.g?0:Infinity};
+  rtRoll=function(){GN.roll=sv.rtRoll.apply(this,arguments);GN.fired=true;return{ok:false,part:false,crit:false}};
+  floatTxt=function(pos,txt){if(txt==='raté')return;return sv.floatTxt.apply(this,arguments)};
+  sfx=function(k){if(k==='shot')GN.shot=true;return sv.sfx.apply(this,arguments)};
+  return()=>{aimScore=sv.aimScore;rtRoll=sv.rtRoll;floatTxt=sv.floatTxt;sfx=sv.sfx}}
+{const _sw=rtSwing;rtSwing=function(w,force){const ww=hasW(w)?w:'poings';const W=WEAP[ww]||{};if(!S||!S.fight||gnSpecial(W)||!T3.player)return _sw.apply(this,arguments);
+  const F=S.fight;const top=T3.view==='top';let res=null;
+  if(!top){const pre=GN.pre;res=pre&&pre.w===ww&&performance.now()-pre.at<120?pre.res:gnCast(ww);GN.pre=null}
+  const prim=res&&res.hits.find(h=>!h.c.corpse);const inF=!!(prim&&prim.c.n&&F.en.includes(prim.c.n.id));
+  const snap=F.en.map(id=>[id,(S.npcs[id]||{}).hp]);const W0=WEAP[ww],oldR=W0.range;const restore=gnPatch(top?undefined:(inF?prim.c:null));if(!top)W0.range=999;
+  let r;try{r=_sw.apply(this,arguments)}finally{restore();if(!top)W0.range=oldR}
+  if(!GN.shot&&!GN.fired)return r;
+  try{const k=gnKind(ww);const heavy=k==='shotgun'||k==='double'||k==='sniper'||ww==='burya';
+    if(top){const t=GN.roll&&(GN.roll.ok||GN.roll.part)&&S.npcs[F.t];const c=t&&charOf(t);if(c){const z=gnZoneRand();const pl=T3.player.position;const d=Math.hypot(c.g.position.x-pl.x,c.g.position.z-pl.z);
+        gnApply(c,z,Math.round(gnDmg(ww,z,c.n,1,d)*(GN.roll.ok?1:.5)),ww,{heavy})}}
+    else if(res)for(const h of res.hits){if(h.c.corpse){gnCorpseHit(h,ww);continue}const z=gnZone(h);const frac=res.n>1?Math.min(1,h.n/res.n*1.25):1;gnApply(h.c,z,gnDmg(ww,z,h.c.n,frac,h.dist),ww,{heavy:heavy&&frac>.4,wx:h.wx,wz:h.wz})}
+    if(typeof gxAfterHit==='function')gxAfterHit(ww,snap);rtCheckEnd();renderTop()}catch(e){console.error(e)}
+  return r}}
+/* premier tir hors combat : la cible est celle que touche vraiment la balle */
+{const _ab=attackBtn;attackBtn=function(){if(T3.view==='top'||!S||MG||SHEET||T3.drive||S.fight)return _ab.apply(this,arguments);const w=hasW(T3.weapon)?T3.weapon:'poings';const W=WEAP[w]||{};
+  if(gnSpecial(W))return _ab.apply(this,arguments);const res=gnCast(w);GN.pre={w,res,at:performance.now()};const prim=res.hits.find(h=>!h.c.corpse);
+  const sv=aimScore;aimScore=function(g){return prim&&g===prim.c.g?0:Infinity};try{return _ab.apply(this,arguments)}finally{aimScore=sv}}}
+/* viseur : rouge sur un corps, rouge vif et resserré sur une tête */
+(function(){const css=document.createElement('style');css.textContent=`#xhair.hd:before,#xhair.hd:after{background:#ff2020!important}#xhair.hd{transform:scale(.75)}`;document.head.appendChild(css)})();
+{const _fu=fpsUi;fpsUi=function(on){const r=_fu.apply(this,arguments);try{const x=document.getElementById('xhair');if(!x||x.hidden||!T3.player||!CAM3)return r;const w=hasW(T3.weapon)?T3.weapon:'poings';const W=WEAP[w]||{};
+  if(gnSpecial(W)){x.classList.remove('hd');return r}if(GN.xt++%4===0)GN.xr=gnCast(w,true);const h=GN.xr&&GN.xr.hits.find(x=>!x.c.corpse);x.classList.toggle('hot',!!h);x.classList.toggle('hd',!!(h&&h.zones[0]==='head'))}catch(e){}return r}}
+/* tir dans le vide (hors combat) : les corps qui tombent prennent quand même les balles */
+{const _sa=rtSwingAir;rtSwingAir=function(w){const pre=GN.pre;GN.pre=null;let shot=false;const sv=sfx;sfx=function(k){if(k==='shot')shot=true;return sv.apply(this,arguments)};let r;
+  try{r=_sa.apply(this,arguments)}finally{sfx=sv}
+  try{const ww=hasW(w)?w:'poings';if(shot&&T3.view!=='top'&&pre&&pre.w===ww&&performance.now()-pre.at<120)for(const h of pre.res.hits)if(h.c.corpse)gnCorpseHit(h,ww)}catch(e){console.error(e)}return r}}
 
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
