@@ -3761,7 +3761,7 @@ extraNear=function(){const k=memNear();if(k){const m=k.m;return{label:`Mémorial
   if(m.byP){p.hum=Math.max(0,p.hum-1);showToast(`<b>${esc(m.name)}</b><br>Tu allumes une bougie devant la photo de quelqu'un que tu as tué. Personne autour ne le sait. Toi, si.`,5000)}else{p.hum=Math.min(100,p.hum+1);showToast(`<b>${esc(m.name)}</b><br>Tu allumes une bougie et tu restes un moment. San Aurelio continue de tourner, mais pas pour tout le monde.`,4500)}renderTop()}}}return _extraNear()};
 
 /* ===================== OPTIONS (par appareil) ===================== */
-const OPTS=(()=>{let o={music:true,tips:true,lite:false};try{Object.assign(o,JSON.parse(localStorage.getItem('sansnom_opts')||'{}'))}catch(e){}return o})();
+const OPTS=(()=>{let o={music:true,tips:false,lite:false};try{Object.assign(o,JSON.parse(localStorage.getItem('sansnom_opts')||'{}'))}catch(e){}if(!o.noTips2){o.tips=false;o.noTips2=1}return o})();
 function saveOpts(){try{localStorage.setItem('sansnom_opts',JSON.stringify(OPTS))}catch(e){}}
 function applyLite(){T3.vr=OPTS.lite?.72:1;if(REN3)REN3.setPixelRatio(OPTS.lite?1:Math.min(devicePixelRatio,2));try{resize3()}catch(e){}}
 applyLite();
@@ -3841,7 +3841,7 @@ function makeMentor(){if(S.kenji!=null)return;const n=mkNpc({role:'civil',d:'kab
 function optsHtml(){return`<h3>Options</h3><div class="row" style="flex-wrap:wrap;gap:6px"><button class="btn small" data-opt="music">Musique : ${OPTS.music?'oui':'non'}</button><button class="btn small" data-opt="tips">Conseils : ${OPTS.tips?'oui':'non'}</button><button class="btn small" data-opt="lite">Graphismes : ${OPTS.lite?'légers':'normaux'}</button></div><div class="meta">Le son se lance avec le bouton « Son » en haut à droite. Graphismes légers : plus fluide sur les petits téléphones.</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;const k=b.dataset.opt;OPTS[k]=!OPTS[k];saveOpts();if(k==='lite'){applyLite();if(T3.world3){unloadTiles();updateTiles(true)}}render()});
 /* suivi de fluidité : propose le mode léger */
-function perfTick(dt){if(OPTS.lite||T3.perfAsked)return;T3.pf=(T3.pf||[]);T3.pf.push(dt);if(T3.pf.length<300)return;const avg=T3.pf.reduce((a,b)=>a+b,0)/T3.pf.length;T3.pf=[];if(avg>1/22){T3.perfAsked=true;showToast(`<b>Ça rame un peu ?</b><br>Active « Graphismes légers » dans Perso › Options pour plus de fluidité.`,7000)}}
+function perfTick(dt){if(OPTS.lite||T3.perfAsked||!OPTS.tips)return;T3.pf=(T3.pf||[]);T3.pf.push(dt);if(T3.pf.length<300)return;const avg=T3.pf.reduce((a,b)=>a+b,0)/T3.pf.length;T3.pf=[];if(avg>1/22){T3.perfAsked=true;showToast(`<b>Ça rame un peu ?</b><br>Active « Graphismes légers » dans Perso › Options pour plus de fluidité.`,7000)}}
 
 /* ===================== VIE 2 : INTÉGRATION ===================== */
 const _buildChoices2=buildChoices;
@@ -5456,7 +5456,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!S)return;const k=
 document.addEventListener('pointerlockchange',()=>{const h=document.getElementById('fpsHint');if(h)h.dataset.lock=document.pointerLockElement===cv3?'1':''});
 /* ---------- viseur, bouton de vue, aide ---------- */
 (function(){const css=document.createElement('style');css.textContent=`#xhair{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;z-index:15;pointer-events:none}#xhair:before,#xhair:after{content:'';position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.55)}#xhair:before{left:10px;top:3px;width:2px;height:16px}#xhair:after{top:10px;left:3px;height:2px;width:16px}#xhair.hot:before,#xhair.hot:after{background:#ff5a5a}
-#fpsHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh,46px) + 96px);z-index:15;pointer-events:none;font:12px var(--mono);color:#fff;background:rgba(6,7,11,.7);padding:4px 10px;border-radius:999px;white-space:nowrap}#fpsHint[data-lock="1"]{display:none}
+#fpsHint{display:none!important;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh,46px) + 96px);z-index:15;pointer-events:none;font:12px var(--mono);color:#fff;background:rgba(6,7,11,.7);padding:4px 10px;border-radius:999px;white-space:nowrap}#fpsHint[data-lock="1"]{display:none}
 #bView{position:fixed;z-index:21;right:max(10px,env(safe-area-inset-right,0px));top:calc(var(--toph,96px) + 36px);background:rgba(6,7,11,.8);border:1px solid var(--line);color:var(--dim);font:11px var(--mono);padding:5px 9px;cursor:pointer}`;document.head.appendChild(css);
   const x=document.createElement('div');x.id='xhair';x.hidden=true;document.body.appendChild(x);const h=document.createElement('div');h.id='fpsHint';h.hidden=true;h.textContent=`Clique pour diriger le regard · Échap pour libérer la souris · P : changer de vue`;document.body.appendChild(h);
   const b=document.createElement('button');b.id='bView';b.hidden=true;document.body.appendChild(b);b.addEventListener('click',()=>cycleView());setView(T3.view,true)})();
@@ -7290,7 +7290,7 @@ function aiPed(a,dt){const A=a.ai,g=a.g,pl=T3.player.position;A.t+=dt;
     case 'watch':{if(d<9){aiMove(g,dx,dz,1.4,dt,blockedWorld);faceTo(g,-dx,-dz);animChar(g,true,.8)}else{faceTo(g,-dx,-dz);animChar(g,false,1,A.film?'phone':undefined)}
       if(A.t>A.dur){if(aiTemper(a)!=='curieux'&&A.pc){A.k='call';A.t=0;A.dur=rnd(6,8);aiSay(a,'call')}else aiCalm(a)}break}
     case 'call':{if(d<12){aiMove(g,dx,dz,1.6,dt,blockedWorld);animChar(g,true,.9)}else animChar(g,false,1,'phone');faceTo(g,dx,dz);
-      if(!A.done&&A.t>4.5){A.done=true;if(A.pc&&dp<75&&AI.callCd<=0&&!S.enc){const p=P();AI.callCd=25;const h=A.lvl>=3?12:7;p.heat=Math.min(100,p.heat+h);showToast(`<b>Témoin</b><br>Un passant a appelé la police et donné ton signalement.`,3000);try{sfx('alarm')}catch(e){}renderTop()}}
+      if(!A.done&&A.t>4.5){A.done=true;if(A.pc&&dp<75&&AI.callCd<=0&&!S.enc){AI.callCd=25;const h=A.lvl>=3?12:7;if(typeof piCall==='function')piCall(a,h);else{const p=P();p.heat=Math.min(100,p.heat+h);renderTop()}}}
       if(A.t>A.dur)aiCalm(a);break}
     default:aiCalm(a)}}
 
@@ -11008,12 +11008,16 @@ function mtTick(){const list=[];const pc=T3.carMesh;if(pc&&pc.userData.mt)list.p
     const f=new THREE.Vector3(0,0,1).applyQuaternion(c.quaternion);let d=dx*f.x+dz*f.z;if(Math.abs(d)>3)d=0;for(const w of mt.wheels)w.g.rotation.x+=d/w.r;mt.odo+=Math.abs(d)/1000;
     const isP=c===pc&&T3.drive;const fpsOn=typeof CV!=='undefined'&&CV.on===c;
     if(mt.steer){const v=Math.abs(T3.cspd||0);mt.steer.rotation.y=isP?-(T3.steer||0)*.42*(1-Math.min(.75,v/16)):0}
-    let ride=isP||(t&&t.mode!=='parked'&&(t.inside==null||t.inside>0)&&!c.userData.dead);
+    let ride=!!(isP||(t&&t.mode!=='parked'&&(t.inside==null||t.inside>0)&&!c.userData.dead));
     if(isP&&mt.who!=='player')mtRider(c,'player');
-    const show=ride&&!fpsOn;if(mt.rider.visible!==show)mt.rider.visible=show;
+    const show=ride&&!fpsOn;if(mt.rider.visible!==show)mt.rider.visible=show;if(show||ride)MT_ON.add(c);
     for(const gp of mt.grips)gp.userData.glove.visible=ride;
     if(show&&(isP||c.position.distanceToSquared(CAM3.position)<900))mtArmsUpd(c,mt)}}
-{const _l=loop3;loop3=function(){_l();try{if(S&&T3.world)mtTick()}catch(e){console.error(e)}}}
+/* une moto qui n'est plus suivie (garée après qu'on en descend, volée à la circulation, retirée) : personne dessus */
+const MT_ON=new Set();
+function mtOrphans(){if(!MT_ON.size)return;const pc=T3.carMesh;const live=new Set();if(pc&&T3.drive)live.add(pc);if(T3.tcars)for(const t of T3.tcars)if(t.m&&t.mode!=='parked'&&(t.inside==null||t.inside>0)&&!t.m.userData.dead)live.add(t.m);
+  for(const c of MT_ON){if(live.has(c))continue;const mt=c.userData.mt;if(mt){if(mt.rider)mt.rider.visible=false;for(const gp of mt.grips||[])if(gp.userData.glove)gp.userData.glove.visible=false}MT_ON.delete(c)}}
+{const _l=loop3;loop3=function(){_l();try{if(S&&T3.world){mtTick();mtOrphans()}}catch(e){console.error(e)}}}
 
 /* ===================== BÂTIMENTS 3D (low poly) ===================== */
 /* géométrie fusionnée par tuile : murs texturés, vraies fenêtres, corniches, balcons, toits, maisons, usines */
@@ -12590,10 +12594,10 @@ function rgStep(R,h,W){const p=R.p,o=R.o,G=-11*h*h,dp=R.damp;let mv=0;
   for(let it=0;it<6;it++){
     for(let k=0;k<C.length;k++){const c=C[k];const a=c[0]*3,b=c[1]*3;let dx=p[b]-p[a],dy=p[b+1]-p[a+1],dz=p[b+2]-p[a+2];const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;let t=c[2];
       if(c[4]!==c[5]){if(d<t*c[4])t*=c[4];else if(d>t*c[5])t*=c[5];else continue}const f=(d-t)/d*.5*c[3];dx*=f;dy*=f;dz*=f;p[a]+=dx;p[a+1]+=dy;p[a+2]+=dz;p[b]-=dx;p[b+1]-=dy;p[b+2]-=dz}
-    for(let i=0;i<RN;i++){const y=i*3+1;if(p[y]<RRAD[i])p[y]=RRAD[i]}
+    const gf=R.gf;for(let i=0;i<RN;i++){const y=i*3+1,f=RRAD[i]+(gf?gf[i]:0);if(p[y]<f)p[y]=f}
     if(it===2||it===5)rgLimits(R);rgPin(R)}
   /* frottement au sol (faible pendant qu'il titube, pour que les pieds glissent en faisant des pas) */
-  for(let i=0;i<RN;i++){const x=i*3;if(p[x+1]>RRAD[i]+.006)continue;const fr=(i===RJ.aL||i===RJ.aR)?R.fr:Math.max(R.fr,.45);o[x]=p[x]-(p[x]-o[x])*(1-fr);o[x+2]=p[x+2]-(p[x+2]-o[x+2])*(1-fr);const vy=p[x+1]-o[x+1];if(vy<0)o[x+1]=p[x+1]+vy*.25}
+  for(let i=0;i<RN;i++){const x=i*3;if(p[x+1]>RRAD[i]+(R.gf?R.gf[i]:0)+.006)continue;const fr=(i===RJ.aL||i===RJ.aR)?R.fr:Math.max(R.fr,.45);o[x]=p[x]-(p[x]-o[x])*(1-fr);o[x+2]=p[x+2]-(p[x+2]-o[x+2])*(1-fr);const vy=p[x+1]-o[x+1];if(vy<0)o[x+1]=p[x+1]+vy*.25}
   /* voitures : le corps bute dessus, peut rouler sur le capot ou rester sur le toit */
   if(R.cars&&R.cars.length)for(const B of R.cars)for(let i=0;i<RN;i++){const x=i*3,r=RRAD[i];if(p[x+1]>B.y1+r)continue;const dx=p[x]-B.cx,dz=p[x+2]-B.cz;const a=dx*B.fx+dz*B.fz,b=dx*B.rx+dz*B.rz;
     if(Math.abs(a)>=B.hl+r||Math.abs(b)>=B.hw+r)continue;const pa=B.hl+r-Math.abs(a),pb=B.hw+r-Math.abs(b),py=B.y1+r-p[x+1];
@@ -12752,8 +12756,32 @@ function rgCarBoxes(R,hold){const out=[];const w=hold.localToWorld(RG.V[12].set(
     const box=(off,hl,hw,top)=>{const c=hold.worldToLocal(RG.V[8].set(m.position.x+Math.sin(r)*off,0,m.position.z+Math.cos(r)*off));out.push({cx:c.x,cz:c.z,fx:f.x,fz:f.z,rx:rt.x,rz:rt.z,hl:hl/sc,hw:hw/sc,y1:top/sc})};
     const hood=(M.h||.72)+.38;box(0,M.l/2,M.w/2,hood);if(M.cab)box(M.cab[3]||0,M.cab[2]/2,M.cab[0]/2,hood+M.cab[1])}
   return out}
+/* ---------- le vrai maillage ne passe pas sous le sol ----------
+   Les 14 sphères ne couvrent pas tout le corps (pieds, cheveux, dos). Pour chaque os on garde quelques points extrêmes du maillage
+   (dans le repère de l'os) ; s'il en passe un sous le sol, les points physiques de cet os remontent d'autant. */
+const RG_GB={hips:['hL','hR'],spine:['sL','sR','hL','hR'],neck:['nk'],head:['hd','nk'],shL:['sL','eL'],elL:['eL','wL'],wrL:['wL'],shR:['sR','eR'],elR:['eR','wR'],wrR:['wR'],
+  thL:['hL','kL'],knL:['kL','aL'],anL:['aL'],thR:['hR','kR'],knR:['kR','aR'],anR:['aR']};
+const RG_GS=new Map();
+function rgGndSamples(I){const sk=I.mesh;if(!sk||!sk.isSkinnedMesh)return null;const geo=sk.geometry;let S=RG_GS.get(geo.uuid);if(S)return S;
+  const bones=sk.skeleton.bones;sk.updateMatrixWorld(true);const pos=geo.attributes.position,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight;if(!pos||!si||!sw)return null;
+  const per=bones.map(()=>[]);const inv=bones.map(b=>new THREE.Matrix4().copy(b.matrixWorld).invert());const v=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){let bi=si.getX(i),bw=sw.getX(i);if(sw.getY(i)>bw){bw=sw.getY(i);bi=si.getY(i)}if(sw.getZ(i)>bw){bw=sw.getZ(i);bi=si.getZ(i)}if(sw.getW(i)>bw){bw=sw.getW(i);bi=si.getW(i)}
+    v.fromBufferAttribute(pos,i);sk.boneTransform(i,v);v.applyMatrix4(sk.matrixWorld);per[bi].push(v.clone().applyMatrix4(inv[bi]))}
+  const D=[];for(const x of[-1,0,1])for(const y of[-1,0,1])for(const z of[-1,0,1])if(x||y||z)D.push(new THREE.Vector3(x,y,z).normalize());
+  S=[];per.forEach((L,bi)=>{if(!L.length)return;const nm=P3B[bi]&&P3B[bi][0];const pi=(RG_GB[nm]||[]).map(k=>RJ[k]);if(!pi.length)return;const pick=new Set();
+    for(const d of D){let best=null,bd=-1e9;for(const q of L){const t=q.dot(d);if(t>bd){bd=t;best=q}}pick.add(best)}S.push({bi,pi,pts:[...pick]})});
+  if(RG_GS.size>64)RG_GS.clear();RG_GS.set(geo.uuid,S);return S}
+function rgGround(I,R,hold){const S=rgGndSamples(I);if(!S)return false;hold.updateMatrixWorld(true);const bones=I.mesh.skeleton.bones;const sy=hold.matrixWorld.elements[5]||1;const base=hold.matrixWorld.elements[13];
+  const v=RG.V[23];const lift=new Float32Array(RN);let any=false;
+  for(const s of S){const M=bones[s.bi].matrixWorld;let mn=1;for(const q of s.pts){const y=v.copy(q).applyMatrix4(M).y-base;if(y<mn)mn=y}
+    if(mn<.012){const d=(.012-mn)/sy;for(const i of s.pi)if(d>lift[i])lift[i]=d;any=true}}
+  const p=R.p,o=R.o;if(!R.gf)R.gf=new Float32Array(RN);const gf=R.gf;
+  /* sol propre à chaque point : la physique le respecte, le corps se pose au lieu de vibrer */
+  for(let i=0;i<RN;i++){const y=i*3+1;if(p[y]>RRAD[i]+gf[i]+.3)gf[i]=0}
+  if(!any)return false;for(let i=0;i<RN;i++){const d=lift[i];if(d>0){const y=i*3+1;const low=p[y]<=RRAD[i]+gf[i]+.03;p[y]+=d;o[y]+=d;if(low)gf[i]=Math.min(.22,Math.max(gf[i],p[y]-RRAD[i]))}}return true}
 function rgUpdate(I,R,dt,hold){R.t+=dt;if(R.carCd>0)R.carCd-=dt;rgSched(R,dt);if(R.sleep)return;
-  R.cars=rgCarBoxes(R,hold);hold.updateMatrixWorld(true);const W=hold.matrixWorld;R.acc+=dt;let n=0;while(R.acc>=RH&&n<5){rgStep(R,RH,W);R.acc-=RH;n++}if(n>=5)R.acc=0;rgSolve(I,R)}
+  R.cars=rgCarBoxes(R,hold);hold.updateMatrixWorld(true);const W=hold.matrixWorld;R.acc+=dt;let n=0;while(R.acc>=RH&&n<5){rgStep(R,RH,W);R.acc-=RH;n++}if(n>=5)R.acc=0;rgSolve(I,R);
+  try{for(let k=0;k<2;k++){if(!rgGround(I,R,hold))break;rgSolve(I,R)}}catch(e){}}
 
 /* ---------- réaction sans chute : il encaisse (buste et tête qui partent, genoux qui plient, main sur la blessure, petit pas) ---------- */
 function rgFlinch(I,hit){if(!I.cur||!hit||hit.kind==='blast')return;const d=rgLocal(I.hold,hit.wx,hit.wz,RG.V[15]);const k=Math.min(2.2,hit.k||1)*(hit.kind==='melee'?1.25:1);
@@ -12848,7 +12876,6 @@ function rgWorld(){const now=performance.now()/1000;let dt=now-(RG.last||now);RG
   let act=[];for(const R of RG.on){if(!R.hold.parent||(R.I&&!R.I.e)){RG.on.delete(R);continue}if(!R.sleep)act.push(R)}
   if(act.length>12){act.sort((a,b)=>b.t-a.t);for(const R of act.slice(0,act.length-12))if(R.mode==='dead')R.sleep=true}}
 {const _tk=p3Tick;p3Tick=function(){try{const pl=T3.player,I=pl&&pl.userData&&pl.userData.p3;if(I&&(I.rag||I.gu)&&RG.lock&&!T3.drive){pl.position.x=RG.lock.x;pl.position.z=RG.lock.z}else if(I&&!I.rag&&!I.gu)RG.lock=null;rgWorld()}catch(e){console.error(e)}return _tk()}}
-
 /* ===================== TIR LOCALISÉ : la balle part du viseur, la tête tue, les jambes font tomber =====================
    Vue 3e/1re personne : un rayon part de la caméra par le centre du viseur (avec la dispersion de l'arme), il touche les vraies
    parties du corps 3D (tête, cou, buste, bras, avant-bras, cuisses, tibias) et s'arrête sur les murs.
@@ -12951,6 +12978,272 @@ function gnPatch(target){const sv={aimScore,rtRoll,floatTxt,sfx};GN.fired=false;
   try{r=_sa.apply(this,arguments)}finally{sfx=sv}
   try{const ww=hasW(w)?w:'poings';if(shot&&T3.view!=='top'&&pre&&pre.w===ww&&performance.now()-pre.at<120)for(const h of pre.res.hits)if(h.c.corpse)gnCorpseHit(h,ww)}catch(e){console.error(e)}return r}}
 
+/* ===================== POLICE : TÉMOIN → APPEL → ENQUÊTE =====================
+   Un crime ne donne plus d'étoiles tout de suite. S'il n'y a pas de flic qui te voit, il reste « en attente » :
+   un passant appelle (tu peux l'en empêcher), puis une patrouille roule jusqu'aux lieux, les agents descendent
+   et enquêtent (corps, alentours). S'ils te reconnaissent sur place, les étoiles tombent. Sinon ils repartent.
+   Sans témoin, quelqu'un finit par signaler les coups de feu, plus tard et sans ton signalement précis.
+   Si des policiers te voient déjà, rien ne change : c'est immédiat. */
+const PI={pend:0,px:0,pz:0,pendT:0,rep:null,acc:null,callToast:-99};
+const PI_SAY={arrive:[`« Central, on est sur place. »`,`« On regarde ce qui s'est passé. »`,`« Restez en arrière, s'il vous plaît. »`],
+  body:[`« On a un corps ici… »`,`« Appelez le légiste. »`,`« Il est encore chaud. »`],
+  look:[`« Quelqu'un a vu quelque chose ? »`,`« Des douilles par terre… »`,`« Le suspect est parti par où ? »`,`« Rien de ce côté. »`],
+  spot:[`« C'est lui ! Ça correspond au signalement ! »`,`« Hé, toi ! Ne bouge plus ! »`,`« Suspect repéré ! »`],
+  leave:[`« Rien. On rentre. »`,`« Il est loin, maintenant. »`]};
+function piSay(g,k){try{bubble(g,pick(PI_SAY[k]),3)}catch(e){}}
+/* des policiers te voient-ils déjà ? */
+function piAware(){if(WS.st>0)return true;if(!T3.player)return false;const pl=T3.player.position;
+  for(const c of T3.chars.values()){const n=c.n;if(!n||n.fac!=='ncpd'||!n.alive||n.ko||c.ko||!c.g.visible||!c.g.parent)continue;const d=Math.hypot(c.g.position.x-pl.x,c.g.position.z-pl.z);if(d<6||(d<30&&aiLos(c.g.position.x,c.g.position.z,pl.x,pl.z)))return true}
+  for(const m of GT.pcars||[]){if(m.leave)continue;const d=Math.hypot(m.m.position.x-pl.x,m.m.position.z-pl.z);if(d<40&&aiLos(m.m.position.x,m.m.position.z,pl.x,pl.z))return true}
+  return false}
+/* les points de recherche passent par ici : sans police sur place, ils attendent un appel */
+{const _ws=wsSync;wsSync=function(){try{if(PI.acc==null||!S||!S.p||!T3.world3||!T3.player)PI.acc=WS.pts;
+    else if(WS.pts>PI.acc+1e-6&&!piAware()){const d=WS.pts-PI.acc;WS.pts=PI.acc;piPend(d)}}catch(e){console.error(e)}
+  const r=_ws.apply(this,arguments);PI.acc=WS.pts;return r}}
+function piPend(d){const pl=T3.player.position;const R=PI.rep;if(R&&R.ph!=='leave'){R.pts+=d;return}if(PI.pend<=0){PI.pendT=0;PI.px=pl.x;PI.pz=pl.z}PI.pend+=d}
+/* fin de l'appel d'un passant (remplace l'ancien « signalement direct ») */
+function piCall(a,h){const p=P();if(piAware()||!T3.world3){p.heat=Math.min(100,p.heat+h);showToast(`<b>Témoin</b><br>Un passant a appelé la police et donné ton signalement.`,3000);try{sfx('alarm')}catch(e){}renderTop();return}
+  const pts=PI.pend+h*1.2;const x=PI.pend>0?PI.px:T3.player.position.x,z=PI.pend>0?PI.pz:T3.player.position.z;PI.pend=0;
+  if(PI.rep&&PI.rep.ph!=='leave'){PI.rep.pts+=pts;PI.rep.desc=true;return}
+  piReport(x,z,pts,true);showToast(`<b>Témoin</b><br>Un passant a appelé la police avec ton signalement. Une patrouille vient enquêter.`,3400)}
+function piReport(x,z,pts,desc){PI.rep={ph:'route',x,z,pts,desc,t:0,eta:rnd(16,26),car:null,cops:[],invT:0,dur:rnd(35,50),seenT:0}}
+function piClear(){const R=PI.rep;PI.pend=0;PI.rep=null;if(!R)return;for(const o of R.cops)try{evRelease(o.n)}catch(e){}if(R.car)piCarDel(R.car)}
+{const _wc=wsClear;wsClear=function(){piClear();PI.acc=0;return _wc.apply(this,arguments)}}
+
+/* ---------- la voiture de patrouille ---------- */
+function piCarSpawn(sx,sz){const pl=T3.player.position;for(let k=0;k<50;k++){const a=Math.random()*6.283,r=rnd(45,65),x=sx+Math.cos(a)*r,z=sz+Math.sin(a)*r;
+    if(!onRoad(x,z)||blockedWorld(x,z,1.2)||onScreen(x,z)||Math.hypot(x-pl.x,z-pl.z)<30)continue;
+    const a0=Math.atan2(sx-x,sz-z);let m,rr=null,bb=null;
+    if(typeof carM==='function'&&CARM.corsair_patrol&&OPTS.clook){m=carM(T3.wroot,x,z,'corsair_patrol',0x15151c,0);const bar=m.userData.bar;if(bar){rr=bar.children.find(o=>o.isMesh&&o.position.x<0);bb=bar.children.find(o=>o.isMesh&&o.position.x>0)}}
+    else m=carW(T3.wroot,x,z,0x10141c,0);
+    m.rotation.y=a0;m.userData.pol=true;m.userData.hazard=true;return{m,a:a0,sp:6,stuck:0,r:rr,b:bb,hitCd:0,out:false,leave:false,kind:'pol',t:0}}return null}
+function piCarDel(c){if(c.m.parent)c.m.parent.remove(c.m);try{disposeGroup(c.m)}catch(e){}}
+function piDrive(c,tx,tz,dt,stopAt){const m=c.m;const d=Math.hypot(tx-m.position.x,tz-m.position.z);const wpt=c.stuck>1?{x:tx,z:tz}:roadWay(m.position.x,m.position.z,tx,tz);
+  let da=Math.atan2(wpt.x-m.position.x,wpt.z-m.position.z)-c.a;da=Math.atan2(Math.sin(da),Math.cos(da));
+  const tgt=d<stopAt?0:Math.min(14,4+d*.35)*(Math.abs(da)>.9?.45:1);c.a+=clamp(da,-1,1)*2.6*dt*Math.min(1,(Math.abs(c.sp)+2)/6);c.sp+=clamp(tgt-c.sp,-14*dt,8*dt);
+  const nx=m.position.x+Math.sin(c.a)*c.sp*dt,nz=m.position.z+Math.cos(c.a)*c.sp*dt;
+  if(Math.abs(c.sp)>.2){if(blockedWorld(nx,nz,1)){c.stuck+=dt;c.sp*=-.3;c.a+=(c.side||(c.side=Math.random()<.5?1:-1))*6*dt}else{m.position.x=nx;m.position.z=nz;c.stuck=Math.max(0,c.stuck-dt*.5)}}
+  m.rotation.y=c.a;const ph=(T3.time*5|0)%2;if(c.r)c.r.visible=!!ph;if(c.b)c.b.visible=!ph;return d}
+
+/* ---------- les agents sur place ---------- */
+function piBody(x,z){let best=null,bd=14;try{for(const b of GR.bodies||[]){const d=Math.hypot(b.x-x,b.z-z);if(d<bd){bd=d;best={x:b.x,z:b.z}}}}catch(e){}
+  try{for(const C of P3.corpses||[]){const p=C.hold.position;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best={x:p.x,z:p.z}}}}catch(e){}return best}
+function piSees(c){const pl=T3.player.position;const g=c.g;const d=Math.hypot(g.position.x-pl.x,g.position.z-pl.z);if(d<5)return true;if(d>(PI.rep&&PI.rep.desc?20:11))return false;
+  /* ils regardent devant eux (champ de vision large) */
+  const u=g.userData;const fx=u.mvx!=null?u.mvx:0,fz=u.mvz!=null?u.mvz:1;const dx=(pl.x-g.position.x)/d,dz=(pl.z-g.position.z)/d;if(fx*dx+fz*dz<-.2&&d>8)return false;
+  return aiLos(g.position.x,g.position.z,pl.x,pl.z)}
+function piFound(R,c){PI.rep=null;try{piSay(c.g,'spot')}catch(e){}
+  const before=WS.pts;WS.pts+=R.pts;PI.acc=before;
+  /* les agents passent dans le système normal (poursuite, arrestation) */
+  for(const o of R.cops){if(o.n.alive)T3.cops.push(o.n)}
+  if(R.car){R.car.out=true;GT.pcars.push(R.car)}
+  _wsAcc(()=>wsSync());
+  if(WS.st===0){for(const o of R.cops)try{evRelease(o.n)}catch(e){}T3.cops=T3.cops.filter(n=>!R.cops.some(o=>o.n===n));if(R.car)R.car.leave=true;showToast(`<b>Police</b><br>Les agents t'ont reconnu, mais pour si peu ils te laissent filer avec un avertissement.`,3200)}
+  else showToast(`<b>${'★'.repeat(WS.st)}</b><br>Les enquêteurs t'ont reconnu !`,3000);try{sfx('alarm')}catch(e){}}
+function _wsAcc(f){const s=PI.acc;PI.acc=null;try{f()}finally{if(PI.acc==null)PI.acc=s}}
+function piTick(dt){if(!S||!S.p||!T3.player)return;const R=PI.rep;const pl=T3.player.position;
+  if(!T3.world3||loc(P().loc).type!=='rue'||S.enc){if(R||PI.pend)piClear();return}
+  /* un passant sort son téléphone : tu peux encore l'en empêcher */
+  if(!piAware()&&(PI.pend>0||R))for(const a of T3.amb){const A=a.ai;if(A&&A.k==='call'&&A.pc&&!A.done&&!A.told){A.told=true;if(T3.time-PI.callToast>18){PI.callToast=T3.time;showToast(`<b>Témoin</b><br>Quelqu'un appelle la police ! Empêche-le ou file.`,2600)}}}
+  /* personne n'a appelé : quelqu'un a entendu, mais sans signalement précis */
+  if(PI.pend>0&&!R){PI.pendT+=dt;if(PI.pendT>28){if(PI.pend>=6){piReport(PI.px,PI.pz,PI.pend*.7,false);showToast(`<b>Police</b><br>Des coups de feu ont été signalés dans le quartier. Une patrouille va passer voir.`,3200)}PI.pend=0}}
+  if(!R)return;R.t+=dt;
+  if(R.ph==='route'){if(R.t<R.eta)return;
+    if(Math.hypot(pl.x-R.x,pl.z-R.z)>110){PI.rep=null;showToast(`<b>Police</b><br>Une patrouille est passée sur les lieux. Tu étais déjà loin.`,2800);return}
+    R.car=piCarSpawn(R.x,R.z);R.ph='drive';R.t=0;if(!R.car){R.ph='arrive'}return}
+  if(R.ph==='drive'){const d=piDrive(R.car,R.x,R.z,dt,9);if((d<9&&Math.abs(R.car.sp)<.6)||R.t>30||R.car.stuck>3)R.ph='arrive';
+    /* déjà au volant, s'ils te croisent en roulant */
+    if(R.t>1){const m=R.car.m;const dd=Math.hypot(m.position.x-pl.x,m.position.z-pl.z);if(R.desc&&dd<16&&aiLos(m.position.x,m.position.z,pl.x,pl.z)&&!R.cops.length){R.ph='arrive';R.spotNow=true}}return}
+  if(R.ph==='arrive'){let ox,oz,ca=0;if(R.car){const m=R.car.m;R.car.sp=0;ox=m.position.x;oz=m.position.z;ca=R.car.a}else{for(let k=0;k<20;k++){const a=Math.random()*6.283;ox=R.x+Math.cos(a)*25;oz=R.z+Math.sin(a)*25;if(!blockedWorld(ox,oz,.6)&&!onScreen(ox,oz))break}}
+    for(let i=0;i<2;i++){const sd=i?1.8:-1.8;const x=ox+Math.cos(ca)*sd,z=oz-Math.sin(ca)*sd;const n=evNpc({role:'flic',fac:'ncpd'},x,z);n.combat+=1;R.cops.push({n,tx:R.x,tz:R.z,wait:0,said:false})}
+    const b=piBody(R.x,R.z);if(b){R.cops[0].tx=b.x+.8;R.cops[0].tz=b.z;R.cops[0].body=true}
+    R.ph='inv';R.invT=0;if(R.cops[1])try{piSay(chOf(R.cops[1].n).g,'arrive')}catch(e){}if(!R.spotNow)return}
+  if(R.ph==='inv'){R.invT+=dt;if(R.car){const ph=(T3.time*5|0)%2;if(R.car.r)R.car.r.visible=!!ph;if(R.car.b)R.car.b.visible=!ph}
+    for(const o of R.cops){const c=chOf(o.n);if(!c||c.ko||!o.n.alive)continue;const g=c.g;
+      if(!S.fight||!S.fight.en.includes(o.n.id)){const dx=o.tx-g.position.x,dz=o.tz-g.position.z,d=Math.hypot(dx,dz);
+        if(d>.7){const ok=aiMove(g,dx,dz,o.wait<0?3.2:1.5,dt,blockedWorld);const u=g.userData;faceTo(g,ok?u.mvx:dx,ok?u.mvz:dz);animChar(g,ok,1)}
+        else{o.wait+=dt;animChar(g,false,1,o.body&&o.wait<5?'cower':undefined);if(!o.said&&o.wait>.6){o.said=true;piSay(g,o.body?'body':'look')}
+          if(o.wait>rnd(3,5)){o.wait=0;o.said=Math.random()<.6;o.body=false;const a=Math.random()*6.283,r=rnd(3,9);let tx=R.x+Math.cos(a)*r,tz=R.z+Math.sin(a)*r;if(blockedWorld(tx,tz,.4)){tx=R.x;tz=R.z}o.tx=tx;o.tz=tz}}}
+      if(piSees(c)){R.seenT+=dt*(Math.hypot(g.position.x-pl.x,g.position.z-pl.z)<8?3:1);if(R.seenT>.8||R.spotNow){piFound(R,c);return}}}
+    R.seenT=Math.max(0,R.seenT-dt*.3);
+    if(R.cops.every(o=>!o.n.alive||o.n.ko)){PI.rep=null;if(R.car)R.car.leave=true;return}
+    if(R.invT>R.dur){R.ph='leave';R.t=0;for(const o of R.cops){const c=chOf(o.n);if(c&&o.n.alive)piSay(c.g,'leave');try{evRelease(o.n)}catch(e){}}showToast(`<b>Police</b><br>L'enquête n'a rien donné, la patrouille repart.`,2600)}
+    return}
+  if(R.ph==='leave'){if(!R.car){PI.rep=null;return}const m=R.car.m;const ax=m.position.x+Math.sin(R.car.a)*80,az=m.position.z+Math.cos(R.car.a)*80;
+    if(R.t>2.5)piDrive(R.car,ax,az,dt,0);const far=Math.hypot(m.position.x-pl.x,m.position.z-pl.z);if(R.t>25||(far>60&&!onScreen(m.position.x,m.position.z))){piCarDel(R.car);PI.rep=null}}}
+{const _l=loop3;loop3=function(){_l();const n=performance.now();const dt=Math.min(.05,(n-(PI.lt||n))/1000);PI.lt=n;try{if(S&&S.p&&!TITLE&&!GT.pause)piTick(dt)}catch(e){console.error(e)}}}
+WSMSG[1]=`La police t'a repéré. Une patrouille arrive.`;
+
+/* ===================== VIE DE LA VILLE : BUS, TAXIS, LIVREURS =====================
+   - Bus : à l'arrêt, la porte s'ouvre ; les gens qui attendaient marchent jusqu'à la porte et montent un par un,
+     d'autres descendent et s'en vont à pied. Le bus attend que tout le monde soit monté.
+   - Taxis : un passant lève le bras au bord du trottoir (« Taxi ! »), le taxi se range, il ouvre la portière et monte,
+     le taxi repart. D'autres taxis déposent un client qui s'en va.
+   - Livreurs : un fourgon se gare, le livreur descend, prend un colis à l'arrière, va le déposer devant une porte,
+     revient et repart. Le colis reste un moment devant la porte. */
+const LF={inTr:false,taxiT:12,delT:20,boxes:[],doors:[],parcelMat:null};
+const LF_TAXI='valcourt_taxi',LF_DELIV=['novak_poste','novak_poste','novak_courier'];
+/* ---------- plus de taxis et de fourgons dans la circulation ---------- */
+{const _mk=trMk;trMk=function(){LF.inTr=true;try{return _mk.apply(this,arguments)}finally{LF.inTr=false}}}
+{const _cp=carPickR;carPickR=function(d,rf){if(LF.inTr&&CARM[LF_TAXI]){const r=Math.random();const city=!/badlands|desert|village/.test(d||'');
+    if(city&&r<.04)return{mk:LF_TAXI,col:CARM[LF_TAXI].cols[0]};if(city&&r<.075){const mk=pick(LF_DELIV.filter(k=>CARM[k]));if(mk){const M=CARM[mk];return{mk,col:M.cols[Math.floor(Math.random()*M.cols.length)]}}}}
+  return _cp.apply(this,arguments)}}
+const lfModel=t=>t&&t.m&&t.m.userData.model;
+/* ---------- colis ---------- */
+function lfParcel(){if(!LF.parcelMat)LF.parcelMat=[tm(0xb4884e),tm(0xd8c890)];const g=new THREE.Group();
+  const b=new THREE.Mesh(sgeo('lfBox',()=>new THREE.BoxGeometry(.44,.3,.36)),LF.parcelMat[0]);g.add(b);const o=new THREE.Mesh(b.geometry,OUT3);o.scale.setScalar(1.06);b.add(o);
+  const s=new THREE.Mesh(sgeo('lfTape',()=>new THREE.BoxGeometry(.1,.305,.365)),LF.parcelMat[1]);g.add(s);return g}
+/* ---------- nouvelles étapes de script des piétons ---------- */
+{const _ps=pedScript;pedScript=function(a,dt){const sc=a.scr;const st=sc&&sc[0];const g=a.g;
+  if(a.parcel){const lp=a.lp||(a.lp={x:g.position.x,z:g.position.z,fx:0,fz:1});const dx=g.position.x-lp.x,dz=g.position.z-lp.z,l=Math.hypot(dx,dz);if(l>.01){lp.fx=dx/l;lp.fz=dz/l}lp.x=g.position.x;lp.z=g.position.z;
+    a.parcel.position.set(g.position.x+lp.fx*.34,.92,g.position.z+lp.fz*.34);a.parcel.rotation.y=Math.atan2(lp.fx,lp.fz)}
+  if(!st)return _ps.apply(this,arguments);
+  if(st.k==='pause'){if(st.t==null){st.t=0;if(st.hide)g.visible=false}st.t+=dt;animChar(g,false);if(st.fx!=null)faceTo(g,st.fx,st.fz);if(st.t>=st.d){if(st.hide)g.visible=true;sc.shift()}return}
+  if(st.k==='say'){try{bubble(g,st.txt,st.d||2.4)}catch(e){}sc.shift();return}
+  if(st.k==='vanish'){if(st.door)try{lfDoorKeep(st.door)}catch(e){}ambRemove(a);return}
+  if(st.k==='grab'){if(st.t==null){st.t=0;if(st.car)doorOpen(st.car,1,false)}st.t+=dt;animChar(g,false);if(st.t>.7){a.parcel=lfParcel();T3.world.add(a.parcel);sc.shift()}return}
+  if(st.k==='drop'){if(st.t==null)st.t=0;st.t+=dt;animChar(g,false);if(st.fx!=null)faceTo(g,st.fx,st.fz);
+    if(st.t>.6&&a.parcel){const p=a.parcel;p.position.y=.16;LF.boxes.push({m:p,t:40});a.parcel=null}if(st.t>1.2)sc.shift();return}
+  /* le passant lève le bras au bord du trottoir et attend son taxi */
+  if(st.k==='hail'){const t=st.t;st.tt=(st.tt||0)+dt;faceTo(g,st.fx,st.fz);animChar(g,false,1,st.tt%3<1.6?'hands':undefined);
+    if(!st.said&&st.tt>.3){st.said=true;try{bubble(g,pick([`« Taxi ! »`,`« Taxi ! Par ici ! »`,`« Hé, taxi ! »`]),2.2)}catch(e){}}
+    if(!T3.tcars.includes(t)||t.m.userData.dead||st.tt>40){a.scr=[{k:'free'}];return}
+    if(t.mode==='parked'){sc.shift();a.scr=boardScript(t,-1).concat(a.scr)}return}
+  return _ps.apply(this,arguments)}}
+/* ---------- le taxi s'arrête pour quelqu'un / le livreur se gare ---------- */
+function lfCurb(t,p,extra){return trPos(t.axis,t.g,t.dir,p,trHw(t.axis,t.g)+extra)}
+function lfPickCar(pred,minDE=15){const pl=T3.player.position;let best=null,bs=-1;
+  for(const t of T3.tcars){if(t.mode!=='lane'||t.job||t.broken||t.v<1.2||t.m.userData.dead||!pred(lfModel(t)))continue;const d=Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z);if(d<12||d>80)continue;
+    const nx=trNext(t);if(!nx||nx.dE<minDE)continue;const s=(onScreen(t.m.position.x,t.m.position.z)?2:1)/(1+d/40);if(s>bs){bs=s;best={t,nx}}}return best}
+/* se ranger à une distance choisie (approche lente : le passant a le temps de héler) */
+function lfParkAt(t,dE,L){L=Math.min(L,dE-7);if(L<8)return false;const ps=t.p+t.dir*L;if(!trSegOK(t.axis,t.g,ps,6))return false;const off=trHw(t.axis,t.g)-1.2;const X=trPos(t.axis,t.g,t.dir,ps,off);if(!trFree(X.x,X.z,7.6))return false;
+  const E={x:t.m.position.x,z:t.m.position.z},h=trHead(t.axis,t.dir);L=Math.abs(ps-t.p);
+  t.path={P:trPath(E,{x:E.x+h.x*L*.6,z:E.z+h.z*L*.6},{x:X.x-h.x*L*.3,z:X.z-h.z*L*.3},X),kind:'park',axis:t.axis,g:t.g,dir:t.dir,p:ps,off};t.mode='path';t.s=0;t.m.userData.blink=true;return true}
+function lfTaxiEvent(force){const pick_=force!=null?force===1:Math.random()<.6;
+  if(pick_){const c=lfPickCar(mk=>mk===LF_TAXI,27);if(c){const t=c.t;const L=Math.min(rnd(19,26),c.nx.dE-7);const ps=t.p+t.dir*L;
+      /* un passant proche du bord du trottoir, sinon quelqu'un qui arrive hors champ */
+      const X=lfCurb(t,ps,1.4);let a=null,bd=9;for(const o of T3.amb){if(o.scr||o.waitStop||o.ai||o.busy||!o.g.visible)continue;const d=Math.hypot(o.g.position.x-X.x,o.g.position.z-X.z);if(d<bd){bd=d;a=o}}
+      let fresh=false;if(!a){const Y=lfCurb(t,ps+t.dir*rnd(5,8),1.8);if(!onScreen(Y.x,Y.z)&&!blockedWorld(Y.x,Y.z,.4)){a=trPed(Y.x,Y.z);fresh=true}}
+      if(a&&lfParkAt(t,c.nx.dE,L)){t.job='pickup';const road=trPos(t.axis,t.g,t.dir,ps,0);t.hailer=a;a.busy=true;a.scr=[{k:'walk',x:X.x,z:X.z},{k:'hail',t,fx:road.x-X.x,fz:road.z-X.z}];return t}
+      if(a&&fresh)ambRemove(a)}
+    if(force===1)return false}
+  const c=lfPickCar(mk=>mk===LF_TAXI);if(!c)return false;const t=c.t;LF.force=true;const okp=trTryPark(t,c.nx.dE);LF.force=false;if(!okp)return false;t.job='drop';return t}
+function lfDelivEvent(){const c=lfPickCar(mk=>LF_DELIV.includes(mk));if(!c)return false;const t=c.t;LF.force=true;const okp=trTryPark(t,c.nx.dE);LF.force=false;if(!okp)return false;if(!lfDoorNear(t).door){t.path=null;t.mode='lane';t.m.userData.blink=false;return false}t.job='deliv';return t}
+/* une porte devant laquelle poser le colis */
+function lfDoorNear(t){const p=t.path?t.path.p:t.p;const S0=lfCurb(t,p,3.2);const In=lfCurb(t,p,10);let best=null,bd=22;
+  try{const cell=cellXZ(In.x,In.z);if(cell){for(const o of poiOf(cell)){const d=Math.hypot(o.x-S0.x,(o.z!=null?o.z:o.fz)-S0.z);if(d<bd){bd=d;best={x:o.x,z:o.z!=null?o.z:o.fz}}}}}catch(e){}
+  if(best){/* juste devant la porte, côté trottoir */const dx=S0.x-best.x,dz=S0.z-best.z,l=Math.hypot(dx,dz)||1;return{x:best.x+dx/l*.7,z:best.z+dz/l*.7,fx:-dx/l,fz:-dz/l,door:true}}
+  const D=lfCurb(t,p,5);return{x:D.x,z:D.z,fx:D.x-S0.x,fz:D.z-S0.z}}
+{const _ta=trAlight;trAlight=function(t){const job=t.job;if(!job)return _ta.apply(this,arguments);
+  try{const D=carDims(t);
+    if(job==='pickup'){t.inside=0;t.need=1;t.callT=0;t.parkT=1e9;const a=t.hailer;if(!a||!T3.amb.includes(a)){t.need=0;t.relT=1}return}
+    if(job==='drop'){t.inside=0;t.need=0;t.parkT=1e9;const sp=seatPt(t,-1);const a=trPed(sp.x,sp.z);if(a){a.g.visible=false;a.scr=alightScript(t,-1);a.scr.splice(1,0,{k:'say',txt:pick([`« Merci, gardez la monnaie. »`,`« Bonne soirée ! »`,`« C'est parfait, merci. »`])})}t.relT=3.2;return}
+    if(job==='deliv'){t.inside=0;t.need=1;t.callT=0;t.parkT=1e9;const sp=seatPt(t,1);const a=trPed(sp.x,sp.z);if(!a){t.need=0;t.relT=1;return}a.g.visible=false;t.drv=a;a.busy=true;
+      const steps=alightScript(t,1).filter(s=>s.k!=='free');const back=carPt(t,0,-(D.L/2+.75));const dr=lfDoorNear(t);
+      a.scr=steps.concat([{k:'walk',...back},{k:'grab',car:t},{k:'walk',x:dr.x,z:dr.z},{k:'drop',fx:dr.fx,fz:dr.fz},{k:'say',txt:pick([`« Colis pour vous ! »`,`« Je vous le laisse devant la porte. »`,`« Livraison ! »`])},{k:'pause',d:.6}],boardScript(t,1));return}}
+  catch(e){console.error(e)}return _ta.apply(this,arguments)}}
+{const _tp=trTryPark;trTryPark=function(t){if(t.lfHold&&T3.time<t.lfHold&&!LF.force)return false;return _tp.apply(this,arguments)}}
+{const _tc=trCar;trCar=function(t,dt){if(t.relT!=null&&t.mode==='parked'){t.relT-=dt;if(t.relT<=0){t.relT=null;t.ready=true}}
+  if(t.job&&t.mode==='lane'){t.job=null;t.hailer=null;t.lfHold=T3.time+45}return _tc.apply(this,arguments)}}
+/* ---------- bus : on monte et on descend vraiment ---------- */
+function lfBusDoor(b,st){const m=b.m;const M=CARM[m.userData.model]||{};const W=M.w||2.5,L=M.l||10;const fx=Math.sin(m.rotation.y),fz=Math.cos(m.rotation.y);
+  let sx=-fz,sz=fx;if(sx*st.rx+sz*st.rz<0){sx=-sx;sz=-sz}const zf=L/2-1.5;
+  return{x:m.position.x+fx*zf+sx*(W/2+.55),z:m.position.z+fz*zf+sz*(W/2+.55),ix:m.position.x+fx*zf+sx*(W/2-.4),iz:m.position.z+fz*zf+sz*(W/2-.4),sx,sz,W,L,zf}}
+{const _ba=busArrive;busArrive=function(b){const st=b.stop;if(!st||!b.m)return _ba.apply(this,arguments);const pl=T3.player.position;if(Math.hypot(st.sx-pl.x,st.sz-pl.z)>70)return;
+  try{const D=lfBusDoor(b,st);let nb=0;
+    for(const a of T3.amb.slice()){if(a.scr||a.ai)continue;if(a.waitStop===st||(Math.hypot(a.g.position.x-st.sx,a.g.position.z-st.sz)<5&&R()<.4)){a.waitStop=null;a.busy=true;
+      a.lfBus=b;a.scr=[{k:'pause',d:.5+nb*.9},{k:'walk',x:D.x,z:D.z},{k:'walk',x:D.ix,z:D.iz},{k:'vanish'}];nb++}}
+    st.waiting=0;const na=ri(0,2);
+    for(let k=0;k<na;k++){const a=ambAt(D.ix,D.iz,`qui descend du bus`);a.busy=true;const ox=st.sx+(k?1.4:-1.4)*D.sz+st.rx*.6,oz=st.sz-(k?1.4:-1.4)*D.sx+st.rz*.6;
+      a.scr=[{k:'pause',d:.4+k*1.1,hide:true},{k:'walk',x:D.x,z:D.z},{k:'walk',x:ox,z:oz},{k:'free'}]}
+    b.wait=Math.max(7,2.5+nb*1.1+na*1.2);lfBusDoorOpen(b,D)}catch(e){console.error(e);return _ba.apply(this,arguments)}}}
+/* la porte avant du bus : un panneau qui coulisse et laisse un trou sombre */
+function lfBusDoorOpen(b,D){const m=b.m;const loc=m.worldToLocal(new THREE.Vector3(D.x,0,D.z));const s=Math.sign(loc.x)||1;
+  const g=new THREE.Group();const hole=new THREE.Mesh(sgeo('lfBH',()=>new THREE.PlaneGeometry(1.05,2.1)),sharedMat('lfBHm',()=>new THREE.MeshBasicMaterial({color:0x0a0b0e,side:THREE.DoubleSide})));
+  hole.rotation.y=Math.PI/2;hole.position.set(s*(D.W/2+.025),1.32,D.zf);g.add(hole);
+  const pan=new THREE.Mesh(sgeo('lfBP',()=>new THREE.BoxGeometry(.05,2.05,1.0)),sharedMat('lfBPm',()=>tm(0x9ab0c0)));pan.position.set(s*(D.W/2+.07),1.32,D.zf);g.add(pan);
+  m.add(g);LF.doors.push({b,m,g,pan,z0:D.zf,t:0})}
+function lfBusTick(dt){for(const d of LF.doors.slice()){d.t+=dt;if(d.b.m===d.m&&d.b.wait>0&&d.b.wait<1.2&&d.t<25&&T3.amb.some(a=>a.lfBus===d.b&&a.scr))d.b.wait=1.2;const open=d.b.wait>.8&&d.b.m===d.m;const u=open?Math.min(1,d.t/.6):Math.max(0,(d.pan.userData.u||1)-dt/.6);d.pan.userData.u=u;d.pan.position.z=d.z0+u*1.05;
+    if((!open&&u<=0)||d.b.m!==d.m){d.m.remove(d.g);LF.doors.splice(LF.doors.indexOf(d),1)}}}
+function lfDoorKeep(){}
+/* ---------- une image ---------- */
+function lfTick(dt){if(!T3.world3||!T3.wroot)return;const h=hour();
+  for(const x of LF.boxes.slice()){x.t-=dt;if(x.t<=0||!x.m.parent){if(x.m.parent)x.m.parent.remove(x.m);LF.boxes.splice(LF.boxes.indexOf(x),1)}}
+  lfBusTick(dt);
+  LF.taxiT-=dt;if(LF.taxiT<=0){LF.taxiT=lfTaxiEvent()?rnd(22,40):4}
+  LF.delT-=dt;if(LF.delT<=0){LF.delT=(h>=7&&h<21)&&lfDelivEvent()?rnd(30,55):5}}
+{const _l=loop3;loop3=function(){_l();const n=performance.now();const dt=Math.min(.05,(n-(LF.lt||n))/1000);LF.lt=n;try{if(S&&S.p&&!TITLE&&!GT.pause)lfTick(dt)}catch(e){console.error(e)}}}
+/* ===================== TRAFIC AÉRIEN : DÉCOLLAGES, VOLS AU-DESSUS DE LA VILLE, ATTERRISSAGES =====================
+   Trois avions (avions de ligne, jets d'affaires, turbopropulseurs) font la navette entre les deux aéroports.
+   Chaque vol : attente en bout de piste, roulage au décollage, rotation, train qui rentre, montée en virage,
+   croisière au-dessus de la ville (en passant non loin de toi), descente, train sorti, arrondi, toucher,
+   freinage, dégagement de la piste. Feux de navigation et anticollision qui clignotent, hélices qui tournent.
+   La caméra ne voit qu'à ~170 m : un avion plus loin est dessiné plus près sur la même ligne de visée et réduit
+   d'autant (même taille à l'écran), sans brouillard, comme un vrai avion dans le ciel. */
+const FL={list:[],init:false,V:new THREE.Vector3()};
+const FL_T={liner:{v:96,vr:70,alt:300,turn:.11,acc:5.2,rw:60},biz:{v:88,vr:62,alt:240,turn:.16,acc:4.4,rw:50},prop:{v:62,vr:44,alt:190,turn:.2,acc:3,rw:40}};
+function flNoFog(g){g.traverse(m=>{if(!m.isMesh||!m.material)return;const f=x=>{const c=x.clone();c.fog=false;return c};m.material=Array.isArray(m.material)?m.material.map(f):f(m.material)})}
+function flLamp(g,col,x,y,z,r=.28){const m=new THREE.Mesh(sgeo('flL'+r,()=>new THREE.SphereGeometry(r,8,6)),new THREE.MeshBasicMaterial({color:col,fog:false}));m.position.set(x,y,z);g.add(m);return m}
+function flBuild(kind){let g,gear=[],prop=null,lights={};
+  if(kind==='liner'){g=new THREE.Group();const liv=pick([0x2a5a9a,0xc8302a,0x2a8a6a,0xe8a02a,0x6a3a9a]);const j=airliner(0xffffff,liv);g.add(j);gear=j.children.slice(-3);
+    lights.nav=[flLamp(g,0xff2020,-17,2.5,1),flLamp(g,0x20ff40,17,2.5,1)];lights.strobe=[flLamp(g,0xffffff,-17.2,2.5,.4,.32),flLamp(g,0xffffff,17.2,2.5,.4,.32),flLamp(g,0xffffff,0,7.2,-20,.3)];lights.beacon=[flLamp(g,0xff2010,0,5.5,2,.35),flLamp(g,0xff2010,0,1,2,.35)]}
+  else{const o=avBuild({kind:kind==='biz'?'bizjet':'pc12',id:Math.floor(Math.random()*4)});g=new THREE.Group();g.add(o.g);if(o.gear)gear=[o.gear];prop=o.prop||null;if(o.beacon)lights.beacon=[o.beacon];
+    const sp=kind==='biz'?8:7.6;lights.strobe=[flLamp(g,0xffffff,-sp,1.6,-1.4,.22),flLamp(g,0xffffff,sp,1.6,-1.4,.22)]}
+  flNoFog(g);g.visible=false;g.userData.fl=true;return{g,gear,prop,lights}}
+/* ---------- un vol ---------- */
+function flRwy(a){return{x0:a.x-a.rwL/2,x1:a.x+a.rwL/2,z:a.rwZ}}
+function flNew(ap,ph,delay){const kind=Math.random()<.55?'liner':Math.random()<.5?'biz':'prop';const T=FL_T[kind];const R=flRwy(ap);
+  const f={kind,T,ap,to:AIRPORTS.find(a=>a!==ap)||ap,ph:ph||'hold',t:0,wait:delay!=null?delay:rnd(20,70),x:R.x0+T.rw,y:0,z:R.z,yaw:Math.PI/2,pitch:0,roll:0,v:0,vy:0,wps:[],gearU:0,M:null,tw:0};
+  return f}
+function flRoute(f){const pl=T3.player?T3.player.position:{x:CITY.x,z:CITY.z};const B=f.to;const RB=flRwy(B);const wps=[];
+  /* passer au-dessus de la ville, non loin de toi */
+  const vx=pl.x+rnd(-450,450),vz=pl.z+rnd(-450,450);wps.push({x:vx,z:vz});
+  wps.push({x:RB.x0-5400,z:RB.z+rnd(-500,500)},{x:RB.x0-3400,z:RB.z,fix:true});f.wps=wps}
+function flMesh(f){if(!f.M){f.M=flBuild(f.kind);SC3.add(f.M.g)}return f.M}
+function flDrop(f){if(f.M){if(f.M.g.parent)f.M.g.parent.remove(f.M.g);f.M=null}}
+function flSteer(f,tx,tz,dt,tr){const want=Math.atan2(tx-f.x,tz-f.z);let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));const T_=tr||f.T.turn;const rate=clamp(d*(tr?1.5:1),-T_,T_);f.yaw+=rate*dt;
+  f.roll+=(clamp(-rate*4.2,-.5,.5)-f.roll)*Math.min(1,dt*1.5);return Math.hypot(tx-f.x,tz-f.z)}
+function flStep(f,dt){const T=f.T;const R=flRwy(f.ap);f.t+=dt;
+  switch(f.ph){
+    case'hold':{f.v=0;f.y=0;f.x=R.x0+T.rw;f.z=f.ap.txZ;f.yaw=Math.PI/2;f.pitch=0;f.roll=0;f.gearU=0;
+      /* file d'attente : un seul avion au point d'attente, piste libre (personne en courte finale ni sur la piste) */
+      f.q=FL.list.some(o=>o!==f&&o.ap===f.ap&&(o.ph==='line'||o.ph==='roll'||(o.ph==='hold'&&(o.wait<f.wait||(o.wait===f.wait&&FL.list.indexOf(o)<FL.list.indexOf(f))))));
+      const busy=FL.list.some(o=>o!==f&&o.to===f.ap&&((o.ph==='app'&&o.x>flRwy(f.ap).x0-1500)||o.ph==='flare'))||FL.list.some(o=>o!==f&&o.ap===f.ap&&o.ph==='rollout');
+      f.wait-=dt;if(f.q||busy)f.wait=Math.max(f.wait,f.q?6:1.5);if(f.wait<=0){f.ph='line';f.t=0;f.v=5}break}
+    case'line':{f.y=0;f.v=6;flSteer(f,f.x+24,R.z,dt,.6);f.roll=0;if(Math.abs(f.z-R.z)<1.5&&Math.abs(f.yaw-Math.PI/2)<.12||f.t>30){f.ph='roll';f.t=0;f.z=R.z;f.yaw=Math.PI/2;flRoute(f)}break}
+    case'roll':f.v=Math.min(T.vr+6,f.v+T.acc*dt);f.x+=f.v*dt;if(f.v>=T.vr){f.ph='climb';f.t=0}break;
+    case'climb':{f.pitch+=(.17-f.pitch)*Math.min(1,dt*.8);f.v+=(T.v-f.v)*dt*.15;const alt=f.y;
+      if(alt>12)f.gearU=Math.min(1,f.gearU+dt/6);if(alt>70&&f.wps.length)flSteer(f,f.wps[0].x,f.wps[0].z,dt);else f.roll*=1-dt;
+      if(alt>=T.alt){f.ph='cruise';f.t=0}break}
+    case'cruise':{f.pitch+=(0-f.pitch)*Math.min(1,dt*.5);f.v+=(T.v-f.v)*dt*.2;const w=f.wps[0];if(!w){f.ph='app';break}const d=flSteer(f,w.x,w.z,dt);
+      if(d<(w.fix?260:350)){f.wps.shift();if(w.fix){f.ph='app';f.t=0}}
+      /* altitude de croisière ; on descend vers 260 m à l'approche */
+      const tgtY=f.wps.length<=2?Math.min(T.alt,240):T.alt;f.y+=(tgtY-f.y)*dt*.06;break}
+    case'app':{const B=flRwy(f.to);const td=B.x0+T.rw;flSteer(f,f.x+450,B.z,dt);const dist=td-f.x;const glide=Math.max(0,dist*.07);
+      f.y+=(glide-f.y)*Math.min(1,dt*1.6);f.v+=(T.vr+4-f.v)*dt*.25;f.gearU=Math.max(0,f.gearU-dt/7);f.pitch+=(.04-f.pitch)*dt;
+      if(dist<0||f.y<1.2){f.ph='flare';f.t=0}break}
+    case'flare':{f.pitch+=(.09-f.pitch)*dt*3;f.y=Math.max(0,f.y-dt*2.6);f.roll*=1-dt*2;const B=flRwy(f.to);flSteer(f,f.x+300,B.z,dt);if(f.y<=0){f.ph='rollout';f.t=0;f.ap=f.to;f.to=AIRPORTS.find(a=>a!==f.ap)||f.ap;try{if(f.M&&Math.hypot(f.x-T3.player.position.x,f.z-T3.player.position.z)<160)smokeAt(f.x,f.z,0xcfcfcf)}catch(e){}}break}
+    case'rollout':{const R2=flRwy(f.ap);f.y=0;f.pitch+=(0-f.pitch)*dt*2;f.roll=0;f.v=Math.max(8,f.v-6.2*dt);flSteer(f,f.x+200,R2.z,dt);if(f.v<=8.5){f.ph='taxi';f.t=0}break}
+    case'taxi':{const a=f.ap;f.v=8;if(!f.tw&&Math.abs(f.z-a.txZ)<4)f.tw=1;const tx=f.tw?a.x-a.rwL/2+40:f.x+40,tz=a.txZ;flSteer(f,tx,tz,dt,.42);f.roll=0;if(f.tw&&Math.abs(f.x-tx)<25)f.v=0;
+      if(f.t>14){const pl=T3.player.position;const vis=f.M&&Math.hypot(f.x-pl.x,f.z-pl.z)<220&&onScreen(f.x,f.z);if(!vis||f.t>60){flDrop(f);Object.assign(f,flNew(f.ap,'hold',rnd(25,80)))}}break}}
+  if(f.ph!=='hold'){const c=Math.cos(f.pitch);f.x+=Math.sin(f.yaw)*f.v*dt*(f.ph==='roll'?0:c);f.z+=Math.cos(f.yaw)*f.v*dt*(f.ph==='roll'?0:c);if(f.ph==='climb')f.y+=Math.sin(f.pitch)*f.v*dt}}
+function flInit(){FL.init=true;const A=AIRPORTS;if(!A||!A.length)return;
+  /* un vol déjà en l'air, qui va bientôt passer au-dessus de toi */
+  const f1=flNew(A[0],'cruise',0);const pl=T3.player.position;const a=Math.random()*6.283;f1.x=pl.x+Math.cos(a)*2600;f1.z=pl.z+Math.sin(a)*2600;f1.y=f1.T.alt;f1.v=f1.T.v;flRoute(f1);f1.yaw=Math.atan2(f1.wps[0].x-f1.x,f1.wps[0].z-f1.z);f1.gearU=1;
+  FL.list.push(f1,flNew(A[0],'hold',rnd(8,30)),flNew(A[1]||A[0],'hold',rnd(40,90)))}
+/* ---------- animation : train, hélice, feux ---------- */
+function flAnim(f,dt){const M=f.M;if(!M)return;const up=f.gearU>.5;for(const g of M.gear)g.visible=!up;
+  if(M.prop){const bl=M.prop.userData.bl;if(bl){const r=f.ph==='hold'?.35:1;bl.rotation.z+=r*r*55*dt;const disc=M.prop.userData.disc;if(disc)disc.material.opacity=r>.6?.14:0}}
+  const t=T3.time;const L=M.lights;if(L.beacon)for(const b of L.beacon)b.visible=Math.floor(t*1.3)%2===0;if(L.strobe)for(const s of L.strobe)s.visible=(t*1.1%1)<.07;}
+function flTick(dt){if(!T3.world3||!T3.player){for(const f of FL.list)if(f.M)f.M.g.visible=false;return}if(!FL.init)flInit();const pl=T3.player.position;
+  for(const f of FL.list){flStep(f,dt);const d=Math.hypot(f.x-pl.x,f.z-pl.z);const want=d<4200&&(f.ph!=='hold'||(d<600&&!f.q));
+    if(want){flMesh(f);flAnim(f,dt)}else if(f.M&&d>4600)flDrop(f);if(f.M)f.M.g.visible=want}}
+/* ---------- rendu : un avion lointain est rapproché et réduit d'autant ---------- */
+{const _r=REN3.render;REN3.render=function(sc,cam){if(sc===SC3&&FL.list.length){const cp=cam.getWorldPosition(FL.V);const Rp=Math.min(cam.far*.72,650);
+    for(const f of FL.list){const M=f.M;if(!M||!M.g.visible)continue;const dx=f.x-cp.x,dy=f.y-cp.y,dz=f.z-cp.z;const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;const k=d>Rp?Rp/d:1;
+      M.g.position.set(cp.x+dx*k,cp.y+dy*k,cp.z+dz*k);M.g.scale.setScalar(k);M.g.rotation.set(-f.pitch,f.yaw,f.roll,'YXZ')}}
+  return _r.apply(this,arguments)}}
+{const _l=loop3;loop3=function(){_l();const n=performance.now();const dt=Math.min(.05,(n-(FL.lt||n))/1000);FL.lt=n;try{if(S&&S.p&&!TITLE&&!GT.pause)flTick(dt)}catch(e){console.error(e)}}}
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
