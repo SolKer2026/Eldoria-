@@ -12201,7 +12201,7 @@ function p3Merge(parts,withOut){const P=[],N=[],C=[],S=[],OP=[],OS=[];const v=ne
   return{geo:mk(P,S,N,C),ogeo:withOut&&OP.length?mk(OP,OS):null,tris:P.length/9}}
 
 /* ---------- construction du modèle à partir de la palette ---------- */
-function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0,q.crop?1:0,q.heels?1:0].join('|')}
+function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0,q.crop?1:0,q.heels?1:0,q.bra?1:0].join('|')}
 function p3Build(q){
   const B=[];const root=new THREE.Object3D();for(const[,p,x,y,z]of P3B){const o=new THREE.Object3D();o.position.set(x,y,z);o.userData.bi=B.length;(p<0?root:B[p]).add(o);B.push(o)}
   const parts=[];
@@ -12228,9 +12228,12 @@ function p3Build(q){
     if(!q.coat&&legs!=='skirt'){const bg=new THREE.CylinderGeometry(.169,.168,.036,8);bg.scale(1,1,.64);add(hips,bg,'#2a2220',0,.04,0,{out:false});add(hips,box(.045,.032,.02),'#c8b060',0,.04,.106,{out:false})}}
   /* torse */
   {const rt=fem?.178:.19,rb=fem?.15:.155,h=.45;
-    const sg=new THREE.CylinderGeometry(rt,rb,h,8,q.crop?4:1);sg.translate(0,h/2,0);sg.scale(1,1,.58);add(spine,sg,open?SH:tpat(JK,h));
+    const sg=new THREE.CylinderGeometry(rt,rb,h,8,q.bra?9:q.crop?4:1);sg.translate(0,h/2,0);sg.scale(1,1,.58);add(spine,sg,open?SH:tpat(JK,h));
     if(open){const jg=new THREE.CylinderGeometry(rt+.018,rb+.015,h+.03,10,4,false,.34,Math.PI*2-.68);jg.translate(0,(h+.03)/2-.02,0);jg.scale(1,1,.6);add(spine,jg,tpat(JK,h));
       if(q.pat==='logo'||q.badge){}const cg=new THREE.CylinderGeometry(.098,.125,.075,8,1,true,.7,Math.PI*2-1.4);cg.scale(1,1,.78);add(spine,cg,JK,0,.485,-.004,{out:false})}
+    else if(q.bra){/* soutien-gorge : bandeau et bretelles */parts[parts.length-1].col=(x,y)=>y>h*.58&&y<h*.86?JK:SK;
+      for(const sx of[1,-1])for(const sz of[1,-1])add(spine,box(.024,h*.17,.016),JK,sx*.088,h*.93,sz*.098,{out:false});
+      add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),SK,0,.46,0,{out:false})}
     else if(q.crop){/* haut court : ventre nu */const cr=(x,y)=>y>h*.5?JK:SK;parts[parts.length-1].col=cr;const jg=new THREE.CylinderGeometry(rt+.012,rt-.004,h*.5,10,2);jg.translate(0,h*.75,0);jg.scale(1,1,.6);add(spine,jg,JK);
       add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),SK,0,.46,0,{out:false})}
     else{const jg=new THREE.CylinderGeometry(rt+.012,rb+.01,h+.02,10,4);jg.translate(0,(h+.02)/2-.012,0);jg.scale(1,1,.6);add(spine,jg,tpat(JK,h));
@@ -13345,7 +13348,7 @@ const TV_YELL={me:[`« Dégage de la route ! »`,`« Tu te crois où, là ? »`,
    (Downtown, chic et plus cher). Entrée payante au videur, une fois par nuit.
    Intérieur : grande scène avec deux barres, passerelle et plateau rond avec une troisième barre,
    bar, banquettes, salon VIP fermé par des rideaux, néons et lumières de scène.
-   Danseuses en tenue de club (haut court, mini-short, talons), animées : déhanché contre la barre,
+   Danseuses en tenue de club (soutien-gorge ou haut court, mini-short, talons), animées : déhanché contre la barre,
    tours de barre, descente le long de la barre, défilé sur la passerelle.
    Actions : glisser un billet (la danseuse vient au bord de la scène), faire pleuvoir les billets
    (ils volent et s'accumulent sur la scène), danse privée dans le salon VIP, bouteille de champagne. */
@@ -13459,7 +13462,7 @@ function stripDancers(L,W,e){if(!isOpen(L)||L.closed)return;const r=tRand(stripN
   const rp=a=>a[Math.floor(r()*a.length)];
   [{x:-2.2,z:-5},{x:0,z:1.3},{x:2.2,z:-5}].forEach((pl,k)=>{let ni=Math.floor(r()*N);while(used.has(ni))ni=(ni+1)%N;used.add(ni);
     const top=rp(pal.top);let bot=rp(pal.bot);if(bot===top)bot='#1a1a1a';
-    const q={fem:true,crop:true,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
+    const bra=k!==1||r()<.5;const q={fem:true,crop:!bra,bra,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
     const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);
     const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20};
     g.position.set(d.x,d.y,d.z);STRIP.D.push(d)})}
