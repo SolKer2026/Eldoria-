@@ -13366,6 +13366,7 @@ const STRIP={
        {top:['#f2c94c','#e8e8f0','#1a1a1a','#9a6aff','#2ec8c8'],bot:['#1a1a1a','#e8e8f0','#c8a040'],sh:['#c8c8d0','#f2c94c','#1a1a1a']}],
   D:[],bills:[],rain:null,priv:null};
 const STY=.6;/* hauteur de la scène */
+const DATE={lock:null,busy:0,her:null,pending:null,ov:null};
 function stripDef(L){return L&&L.strip?STRIP.defs.find(e=>e.id===L.id)||null:null}
 function stripNight(){return dayN()-(hour()<12?1:0)}
 
@@ -13379,9 +13380,9 @@ function stripEnsure(){if(!S||!S.locs||!S.dist)return;let add=false;
 {const _el=ensureLifeLocs;ensureLifeLocs=function(){const r=_el.apply(this,arguments);try{stripEnsure()}catch(e){console.error(e)}return r}}
 
 /* ---------- portes : on ne déplace pas celles des autres lieux ---------- */
-{const _pd=planDoors;planDoors=function(){const hid={};if(S&&S.locs)for(const e of STRIP.defs)if(S.locs[e.id]){hid[e.id]=S.locs[e.id];delete S.locs[e.id]}
+{const _pd=planDoors;planDoors=function(){const hid={};if(S&&S.locs){for(const e of STRIP.defs)if(S.locs[e.id]){hid[e.id]=S.locs[e.id];delete S.locs[e.id]}if(S.locs.date_apt){hid.date_apt=S.locs.date_apt;delete S.locs.date_apt}}
   let r;try{r=_pd.apply(this,arguments)}finally{if(S&&S.locs)Object.assign(S.locs,hid)}
-  try{stripDoors()}catch(e){console.error(e)}return r}}
+  try{stripDoors();dtDoor()}catch(e){console.error(e)}return r}}
 function stripDoors(){const dm=T3.doorMap;if(!dm||!S)return;
   for(const e of STRIP.defs){if(!S.locs[e.id])continue;const used=new Set();for(const id in dm.byLoc){const q=dm.byLoc[id];if(q&&q.cell)used.add(q.cell)}
     const st=T3.stations&&T3.stations[e.d];if(st&&st.cell)used.add(st.cell);
@@ -13464,22 +13465,22 @@ function stripDancers(L,W,e){if(!isOpen(L)||L.closed)return;const r=tRand(stripN
   [{x:-2.2,z:-5},{x:0,z:1.3},{x:2.2,z:-5}].forEach((pl,k)=>{let ni=Math.floor(r()*N);while(used.has(ni))ni=(ni+1)%N;used.add(ni);
     const top=rp(pal.top);let bot=rp(pal.bot);if(bot===top)bot='#1a1a1a';
     const bra=k!==1||r()<.5;const tl=bra&&OPTS.adult===true;const q={fem:true,nobust:true,crop:!bra,bra:bra&&!tl,topless:tl,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
-    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);const bust=stBust(I,.8+r()*.95,tl?q.skin:top,tl);
-    const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20,bust};
+    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);const bs=.8+r()*.95;const bust=stBust(I,bs,tl?q.skin:top,tl);
+    const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20,bust,q,bs,col:top};
     g.position.set(d.x,d.y,d.z);STRIP.D.push(d)})}
 function stripFree(){STRIP.vip=null;for(const d of STRIP.D){try{p3Free(d.I)}catch(e){}if(d.g.parent)d.g.parent.remove(d.g)}STRIP.D=[];STRIP.bills=[];STRIP.rain=null;STRIP.priv=null}
-{const _dw=disposeWorld;disposeWorld=function(){try{stripFree()}catch(e){}return _dw.apply(this,arguments)}}
+{const _dw=disposeWorld;disposeWorld=function(){try{stripFree();dtFree()}catch(e){}return _dw.apply(this,arguments)}}
 
 /* poitrine séparée du modèle : taille propre à chaque danseuse et rebond à ressort */
-function stBust(I,bs,col,nu){const sp=I.bones[P3I.spine];const geo=sgeo('stbustT2',()=>{/* goutte : haut aminci qui rejoint le torse, bas plein et bien arrondi */const g=new THREE.SphereGeometry(.055,14,12);const p=g.attributes.position;
+function stBust(I,bs,col,nu,flat){const sp=I.bones[P3I.spine];const cs=Array.isArray(col)?col:[col,col],ns=Array.isArray(nu)?nu:[nu,nu];const geo=sgeo('stbustT2',()=>{/* goutte : haut aminci qui rejoint le torse, bas plein et bien arrondi */const g=new THREE.SphereGeometry(.055,14,12);const p=g.attributes.position;
     for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const t=y/.055;
       if(t>0){x*=1-.28*t*t;if(z>0)z*=1-.62*t;y*=1.32}else{if(z>0)z*=1.12-.1*t*t;y*=1.02;x*=1.05}p.setXYZ(i,x,y+.004,z)}
     g.computeVertexNormals();return g});
-  const mat=sharedMat('stbustm3'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3}));const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
-  return[1,-1].map(sx=>{const m=new THREE.Mesh(geo,mat);m.scale.set(bs,bs*.84,bs*.74);const base=new THREE.Vector3(sx*(.06+(bs-1)*.022),.3-(bs-1)*.025,.075+(bs-1)*.03);m.position.copy(base);
+  const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
+  return[1,-1].map((sx,si)=>{const col=cs[si],nu=ns[si];const mat=sharedMat('stbustm3'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3}));const m=new THREE.Mesh(geo,mat);m.scale.set(bs,bs*.84,bs*.74);const base=new THREE.Vector3(sx*(.06+(bs-1)*.022),.3-(bs-1)*.025,.075+(bs-1)*.03);m.position.copy(base);
     const o=new THREE.Mesh(geo,om);o.scale.setScalar(1.14);m.add(o);sp.add(m);
     if(nu){const ac=p3Mix(col,'#6a2a24',.5);const a=new THREE.Mesh(sgeo('stareo',()=>{const g=new THREE.CircleGeometry(.017,10);return g}),sharedMat('stareom'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(ac).getHex(),gradientMap:GM3})));a.position.set(sx*.004,-.004,.0612);a.rotation.x=.08;m.add(a);
-      const t=new THREE.Mesh(sgeo('stnip',()=>new THREE.IcosahedronGeometry(.0065,0)),sharedMat('stnipm'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(p3Mix(ac,'#3a1410',.25)).getHex(),gradientMap:GM3})));t.position.set(sx*.004,-.004,.0643);m.add(t)}return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
+      const t=new THREE.Mesh(sgeo('stnip',()=>new THREE.IcosahedronGeometry(.0065,0)),sharedMat('stnipm'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(p3Mix(ac,'#3a1410',.25)).getHex(),gradientMap:GM3})));t.position.set(sx*.004,-.004,.0643);m.add(t)}if(flat&&flat[si]){/* bonnet baissé sous le sein */const c=new THREE.Mesh(geo,sharedMat('stbustm3'+flat[si],()=>new THREE.MeshToonMaterial({color:new THREE.Color(flat[si]).getHex(),gradientMap:GM3})));c.scale.set(1.02,.42,.78);c.position.set(0,-.05,-.008);m.add(c)}return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
 const _bW=new THREE.Vector3(),_bD=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bS=new THREE.Vector3();
 function stBustTick(d,dt){if(!d.bust)return;d.g.updateMatrixWorld(true);
   for(const b of d.bust){_bW.copy(b.base);b.sp.localToWorld(_bW);if(!b.X){b.X=_bW.clone();continue}
@@ -13561,7 +13562,7 @@ function stripTick(dt){if(!IR||!STRIP.D.length&&!STRIP.bills.length)return;const
   const pv=STRIP.priv;if(pv){pv.t+=dt;if(S.fight){stripPrivEnd(true);return}
     for(const[tt,line]of pv.lines)if(pv.t>=tt&&!pv.said[tt]){pv.said[tt]=1;bubble(pv.d.g,line,3.2)}
     if(pv.t>=pv.dur)stripPrivEnd(false)}}
-{const _rt=roomTick;roomTick=function(dt){_rt(dt);try{for(const b of T3.bubbles.slice()){b.t-=dt;if(b.t<=0||!b.g.parent)killBubble(b)}stripTick(dt);if(IR)for(const L of IR.lt)if(L.k==='strip')L.l.intensity=L.i*(.8+.2*Math.sin(T3.time*1.7+L.ph))}catch(e){console.error(e)}}}
+{const _rt=roomTick;roomTick=function(dt){_rt(dt);try{for(const b of T3.bubbles.slice()){b.t-=dt;if(b.t<=0||!b.g.parent)killBubble(b)}stripTick(dt);dtTick(dt);if(IR)for(const L of IR.lt)if(L.k==='strip')L.l.intensity=L.i*(.8+.2*Math.sin(T3.time*1.7+L.ph))}catch(e){console.error(e)}}}
 
 function stBill(x,y,z,vx,vy,vz,fl){if(!T3.world)return;const tex=cvTex('stbill',64,32,(c,w,h)=>{c.fillStyle='#5fae5a';c.fillRect(0,0,w,h);c.fillStyle='#3f8a3e';c.fillRect(3,3,w-6,h-6);c.fillStyle='#8fd88a';c.beginPath();c.arc(w/2,h/2,9,0,7);c.fill();c.fillStyle='#2a5a2a';c.font='bold 14px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('$',w/2,h/2+1)});
   const m=new THREE.Mesh(sgeo('stbillg',()=>new THREE.PlaneGeometry(.26,.12)),sharedMat('stbillm',()=>new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,color:0xd8d8d8})));
@@ -13571,16 +13572,16 @@ function stThrow(d){const p=T3.player.position;const x=p.x,y=1.45,z=p.z;const T=
 
 /* ---------- actions ---------- */
 function stripTipAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);const d=stNearest();if(!e||!d||p.eddies<e.tip)return;p.eddies-=e.tip;pass(3);p.hum=Math.min(100,p.hum+1);
-  stComeTip(d,0);setTimeout(()=>{try{if(STRIP.D.includes(d))stThrow(d)}catch(err){}},700);
+  dtFav(e.id,d,1);stComeTip(d,0);setTimeout(()=>{try{if(STRIP.D.includes(d))stThrow(d)}catch(err){}},700);
   log(pick([`Tu glisses un billet de ${e.tip} $ à ${d.name}. Elle vient le chercher au bord de la scène avec un clin d'œil.`,`${d.name} s'approche, tu lui tends un billet de ${e.tip} $. Sourire ravageur en retour.`,`Un billet de ${e.tip} $ pour ${d.name}. Elle t'envoie un baiser du bout des doigts.`]),'good')}
 function stripRainAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||p.eddies<e.rain)return;p.eddies-=e.rain;pass(5);p.hum=Math.min(100,p.hum+4);
   const pl=T3.player.position;const tg=stEdge(pl.x,pl.z);STRIP.rain={n:Math.round(e.rain/2.5),t:0,tx:tg.x,tz:tg.z};
-  STRIP.D.filter(d=>d.mode!=='priv').forEach((d,k)=>{d.rain=1;stComeTip(d,(k-1)*1.1)});
+  STRIP.D.filter(d=>d.mode!=='priv').forEach((d,k)=>{d.rain=1;dtFav(e.id,d,2);stComeTip(d,(k-1)*1.1)});
   let n=0;for(const c of T3.chars.values()){if(n>=1)break;if(c.g&&Math.random()<.7){bubble(c.g,pick(ST_CROWD),2.4);n++}}
   log(`Tu fais pleuvoir ${e.rain} $ en billets sur la scène. Toute la salle se retourne, les danseuses accourent.`,'good')}
 function stripPrivAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||STRIP.priv||p.eddies<e.priv)return;const d=stNearest();if(!d)return;p.eddies-=e.priv;pass(20);
   const pl=T3.player.position;STRIP.priv={d,t:0,dur:24,sx:10.22,sz:-5.7,said:{},lines:[[2,`Installe-toi. Les mains sur les genoux, hein.`],[10,pick([`Tu as l'air tendu… détends-toi.`,`Alors, on passe une bonne soirée ?`,`Ça te plaît ?`])],[20,`C'était un plaisir. Reviens me voir, d'accord ?`]]};
-  d.mode='priv';d.path=null;d.x=8.85;d.z=-5.7;d.y=0;d.yaw=Math.PI/2;
+  dtFav(e.id,d,4);d.mode='priv';d.path=null;d.x=8.85;d.z=-5.7;d.y=0;d.yaw=Math.PI/2;
   pl.set(10.22,0,-5.7);faceTo(T3.player,-1,0);
   log(`${d.name} te prend par la main et t'emmène derrière le rideau du salon VIP. Danse privée : ${e.priv} $.`,'good')}
 function stripPrivEnd(cut){const pv=STRIP.priv;if(!pv)return;STRIP.priv=null;const d=pv.d;const p=P();
@@ -13589,7 +13590,7 @@ function stripPrivEnd(cut){const pv=STRIP.priv;if(!pv)return;STRIP.priv=null;con
   if(!cut){p.hum=Math.min(100,p.hum+6);p.fat=Math.max(0,(p.fat||0)-4);log(`La chanson se termine. ${d.name} t'embrasse sur la joue et retourne vers la scène. Tu ressors du salon VIP le sourire aux lèvres.`,'good')}
   else log(`La danse privée est interrompue.`,'dim')}
 function stripChampAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||p.eddies<e.champ)return;p.eddies-=e.champ;pass(25);p.hum=Math.min(100,p.hum+3);p.fat=Math.max(0,(p.fat||0)-3);
-  const d=stNearest();log(e.tier?`Un serveur en gants blancs apporte un seau de champagne millésimé. ${d?d.name+' lève sa coupe vers toi depuis la scène.':''}`:`Une bouteille de mousseux tiède arrive avec deux flûtes en plastique. C'est l'intention qui compte.`,'good')}
+  const d=stNearest();if(d)dtFav(e.id,d,1);log(e.tier?`Un serveur en gants blancs apporte un seau de champagne millésimé. ${d?d.name+' lève sa coupe vers toi depuis la scène.':''}`:`Une bouteille de mousseux tiède arrive avec deux flûtes en plastique. C'est l'intention qui compte.`,'good')}
 {const _bc=buildChoices;buildChoices=function(){const out=_bc.apply(this,arguments);try{const p=P();const L=S&&loc(p.loc);const e=stripDef(L);
     if(e&&!S.fight&&!S.enc&&!L.closed&&isOpen(L)&&T3.world&&!T3.world3){
       if(STRIP.priv)addC(out,'Club',`Danse privée en cours avec ${STRIP.priv.d.name}…`,()=>{},{lk:true,why:`patience`});
@@ -13597,7 +13598,8 @@ function stripChampAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!
         addC(out,'Club',`Glisser un billet à ${d?d.name:'une danseuse'} (${e.tip} $)`,stripTipAct,{lk:p.eddies<e.tip||!d,why:`${e.tip} $`});
         addC(out,'Club',`Faire pleuvoir les billets (${e.rain} $)`,stripRainAct,{lk:p.eddies<e.rain,why:`${e.rain} $`});
         addC(out,'Club',`Danse privée avec ${d?d.name:'une danseuse'} au salon VIP (${e.priv} $)`,stripPrivAct,{lk:p.eddies<e.priv||!d,why:`${e.priv} $`});
-        addC(out,'Club',`Commander une bouteille de champagne (${e.champ} $)`,stripChampAct,{lk:p.eddies<e.champ,why:`${e.champ} $`})}}}catch(err){console.error(err)}
+        addC(out,'Club',`Commander une bouteille de champagne (${e.champ} $)`,stripChampAct,{lk:p.eddies<e.champ,why:`${e.champ} $`});
+        if(d)dtAskChoice(out,e,d)}}}catch(err){console.error(err)}
   return out}}
 /* réglage « Contenu adulte » (désactivé par défaut) : danseuses topless */
 if(OPTS.adult==null)OPTS.adult=false;
@@ -13607,11 +13609,13 @@ if(OPTS.adult==null)OPTS.adult=false;
 /* les clients ne s'installent pas dans le salon VIP */
 {const _fs=freeSpot;freeSpot=function(){let r=_fs.apply(this,arguments);if(!IR||!/^strip/.test(IR.t)||T3.world3)return r;for(let i=0;i<8&&r&&r.x>5.9&&r.z<-3.3;i++)r=_fs.apply(this,arguments);if(r&&r.x>5.9&&r.z<-3.3)r={x:4.8,z:-1.6};return r}}
 /* pendant la danse privée : assis sur la banquette, on ne bouge pas */
-{const _ac=animChar;animChar=function(g,moving,speed,mode){if(STRIP.priv&&T3.player&&g===T3.player){moving=false;mode='sit'}return _ac.call(this,g,moving,speed,mode)}}
+{const _ac=animChar;animChar=function(g,moving,speed,mode){if((STRIP.priv||DATE.lock)&&T3.player&&g===T3.player){moving=false;mode='sit'}return _ac.call(this,g,moving,speed,mode)}}
 /* caméra du salon VIP pendant la danse privée */
 {const _rr=REN3.render;REN3.render=function(sc,cam){const pv=STRIP.priv;if(pv&&sc===SC3&&cam===CAM3&&!T3.world3&&T3.view!=='top'){const t=pv.t;cam.position.set(9.2+Math.sin(t*.2)*.5,3.1,-2.3);cam.lookAt(9.5,1.3,-5.7)}
+  const lk=DATE.lock;if(lk&&sc===SC3&&cam===CAM3&&!T3.world3&&T3.view!=='top'){const t=lk.t;cam.position.set(lk.cx+Math.sin(t*.18)*.35,lk.cy,lk.cz);cam.lookAt(lk.lx,lk.ly,lk.lz)}
   if(STRIP.vip&&sc===SC3){const v=!(pv&&!T3.world3);for(const o of STRIP.vip)if(o.visible!==v)o.visible=v}return _rr.apply(this,arguments)}}
-{const _lp=loop3;loop3=function(){const pv=STRIP.priv;if(pv&&T3.player&&!T3.world3)T3.player.position.set(pv.sx,0,pv.sz);_lp();const pv2=STRIP.priv;if(pv2&&T3.player&&!T3.world3){T3.player.position.set(pv2.sx,0,pv2.sz);faceTo(T3.player,-1,0)}}}
+{const _lp=loop3;loop3=function(){const pv=STRIP.priv||DATE.lock;if(pv&&T3.player&&!T3.world3)T3.player.position.set(pv.sx,0,pv.sz);_lp();const pv2=STRIP.priv||DATE.lock;if(pv2&&T3.player&&!T3.world3){T3.player.position.set(pv2.sx,0,pv2.sz);faceTo(T3.player,pv2.fx==null?-1:pv2.fx,pv2.fz||0)}
+  try{if(S&&S.locs&&S.locs.date_apt&&!DATE.busy&&P().loc!=='date_apt')dtCleanup()}catch(e){console.error(e)}}}
 
 /* ---------- bouton « Club » : téléportation devant / dans un club ---------- */
 function stripTp(id){const L=S&&S.locs[id];if(!L)return;const e=stripDef(L);document.getElementById('toast').hidden=true;
@@ -13631,6 +13635,110 @@ function stripTp(id){const L=S&&S.locs[id];if(!L)return;const e=stripDef(L);docu
       return`<button class="ch" data-clubtp="${d.id}" style="display:block;width:100%;margin-top:6px;text-align:left">${L.name} · ${S.dist[L.d].name} <span class="rq">(${o?(paid?'entrée payée':'entrée '+d.cover+' $'):'fermé, ouvre à 20 h'})</span></button>`}).join('');
     showToast(`<b>Aller au club</b>${rows}`,8000)});
   document.addEventListener('click',e=>{const t=e.target.closest('[data-clubtp]');if(!t||!S)return;e.stopPropagation();stripTp(t.dataset.clubtp)},true)})();
+
+/* ---------- RENCARDS ----------
+   Au club, une danseuse qu'on a bien gâtée (pourboires, pluie de billets, danse privée) finit par donner son numéro.
+   Le soir, dans la rue, on peut l'inviter à dîner ; après quelques dîners, elle propose de « monter prendre un café ».
+   Fondu au noir, puis réveil chez elle le lendemain matin. Rien n'est montré entre les deux. */
+function dtFav(id,d,n){const p=P();const k=stripNight();if(!p.sfav||p.sfav.k!==k)p.sfav={k,v:{}};const key=id+':'+d.name;p.sfav.v[key]=(p.sfav.v[key]||0)+n}
+function dtFavOf(id,d){const p=P();return p.sfav&&p.sfav.k===stripNight()?p.sfav.v[id+':'+d.name]||0:0}
+function dtAskChoice(out,e,d){const p=P();if(p.dates&&p.dates[d.name])return;
+  addC(out,'Club',`Demander son numéro à ${d.name}`,()=>dtAsk(e,d),{lk:!!d.asked,why:`elle t'a déjà répondu ce soir`})}
+function dtAsk(e,d){const p=P();if(!STRIP.D.includes(d))return;pass(3);p.dates=p.dates||{};
+  if(dtFavOf(e.id,d)>=4){const ks=Object.keys(p.dates);if(ks.length>=6)delete p.dates[ks.sort((a,b)=>(p.dates[a].t||0)-(p.dates[b].t||0))[0]];
+    p.dates[d.name]={name:d.name,q:Object.assign({},d.q,{bra:true,topless:false,crop:false,nobust:true}),bs:d.bs,col:d.col,club:e.id,dd:S.locs[e.id].d,aff:0,last:-1,nights:0,t:dayN()};
+    bubble(d.g,pick([`Tiens. Mais tu m'appelles, hein, tu m'écris pas « slt ».`,`Allez, t'as été adorable ce soir. Note-le.`,`Je le donne jamais… sauf à toi.`]),3.2);stJiggle(d,1.2);
+    log(`${d.name} griffonne son numéro sur une serviette en papier et te la glisse dans la poche avec un clin d'œil. Tu pourras l'inviter à dîner le soir, depuis la rue.`,'good');
+    sms(d.name,`C'est ${d.name}, du ${S.locs[e.id].name} 😘 Si tu veux m'inviter à dîner, c'est le soir, à partir de 19 h.`)}
+  else{d.asked=1;bubble(d.g,pick([`Pas si vite, chéri.`,`Ici on regarde, on touche pas… et on demande pas les numéros.`,`Reviens me voir plus souvent, on verra.`]),2.8);
+    log(`${d.name} rit et secoue la tête. Il faudra d'abord la gâter un peu plus ce soir : pourboires, pluie de billets ou danse privée.`,'dim')}}
+function dtHourOk(){const h=hour();return h>=19||h<1}
+function dtDinner(n){const p=P();const D=p.dates&&p.dates[n];if(!D||p.eddies<80||!dtHourOk())return;p.eddies-=80;pass(120);D.last=stripNight();D.aff+=2+(R()<.5?1:0);D.t=dayN();p.hum=Math.min(100,(p.hum||0)+6);p.sat=Math.min(100,(p.sat||0)+45);
+  log(pick([`Dîner aux chandelles avec ${n} dans un petit italien. Elle te raconte ses clients les plus bizarres, tu ris à t'en étouffer avec tes pâtes.`,`Sushis avec ${n}. Elle se moque de ta façon de tenir les baguettes, puis te vole ton dernier maki.`,`Burger et milkshake avec ${n} dans un diner ouvert toute la nuit. Sans les paillettes et les talons, elle est encore plus jolie.`]),'good');
+  if(D.aff>=4&&R()<.85){p.dateInvite={n,k:stripNight()};log(`Devant le restaurant, ${n} te prend le bras et te regarde droit dans les yeux : « Tu montes prendre un café ? »`,'warn')}
+  else log(`${n} t'embrasse sur la joue en montant dans son taxi. « On se refait ça, hein ? »`,'dim')}
+{const _bc2=buildChoices;buildChoices=function(){const out=_bc2.apply(this,arguments);try{const p=P();const L=S&&loc(p.loc);
+    if(L&&L.type==='rue'&&!S.fight&&!S.enc&&p.dates&&!DATE.busy){const k=stripNight();const iv=p.dateInvite;
+      if(iv&&iv.k===k&&p.dates[iv.n])addC(out,'Rencard',`Monter prendre un « café » chez ${iv.n}`,()=>dtCoffee(iv.n));
+      if(dtHourOk())for(const D of Object.values(p.dates).sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,4))
+        addC(out,'Rencard',`Inviter ${D.name} à dîner (80 $)`,()=>dtDinner(D.name),{lk:p.eddies<80||D.last===k,why:D.last===k?`déjà vue ce soir`:`80 $`})}
+    if(L&&L.id==='date_apt'&&!S.fight){const D=p.dates&&p.dates[L.who];if(D&&!DATE.lock){
+      addC(out,`Chez ${D.name}`,`Lui préparer un vrai café`,()=>{if(DATE.cof)return;DATE.cof=1;pass(10);p.hum=Math.min(100,(p.hum||0)+4);dtSay(`Un vrai café ! Toi, tu peux revenir.`,3);log(`Tu trouves enfin la cafetière. ${D.name} boit son café au lit, les yeux mi-clos.`,'good')},{lk:!!DATE.cof,why:`déjà fait`});
+      addC(out,`Chez ${D.name}`,`L'embrasser et partir`,()=>{log(`Tu embrasses ${D.name}. « File, et ferme bien la porte en sortant. »`,'dim');travel(RUE[L.d])})}}}catch(err){console.error(err)}
+  return out}}
+/* fondu au noir */
+function dtOverlay(){let o=DATE.ov;if(o&&o.parentNode)return o;o=document.createElement('div');o.id='dtOv';
+  o.style.cssText='position:fixed;inset:0;z-index:80;background:#000;color:#f2e6d8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:italic 600 22px Inter,sans-serif;text-align:center;padding:20px;opacity:0;transition:opacity 1.2s;pointer-events:none';
+  document.body.appendChild(o);DATE.ov=o;return o}
+function dtFade(on,html){const o=dtOverlay();if(html!=null)o.innerHTML=html;o.style.pointerEvents=on?'auto':'none';requestAnimationFrame(()=>{o.style.opacity=on?1:0})}
+function dtCoffee(n){const p=P();const D=p.dates&&p.dates[n];if(!D||DATE.busy)return;if(T3.drive||T3.fly||T3.ride){showToast(`Descends d'abord du véhicule.`,2200);return}
+  p.dateInvite=null;DATE.busy=1;log(`Tu suis ${n} jusqu'à son immeuble. Elle cherche ses clés en riant.`,'warn');
+  dtFade(true,`<div>Chez ${esc(n)}…</div><div style="font:400 15px Inter,sans-serif;opacity:.75">☕ Le café n'a jamais été servi.</div>`);
+  setTimeout(()=>{try{let m=((9*60-S.min%1440)+1440)%1440;if(m<180)m+=1440;pass(m,true);p.hum=100;p.fat=0;D.aff+=2;D.nights=(D.nights||0)+1;D.t=dayN();
+      dtMakeApt(D);S.known.date_apt=true;DATE.pending=D.name;DATE.cof=0;enterLoc('date_apt');
+      log(`Le soleil filtre à travers les stores. Tu te réveilles chez ${n}, dans des draps qui sentent la vanille.`,'good')}catch(e){console.error(e)}
+    DATE.busy=0;setTimeout(()=>dtFade(false),700)},3200)}
+function dtMakeApt(D){if(!S.locs.date_apt)mkLoc('date_apt',D.dd,'dateapt',`Chez ${D.name}`,`Un petit appartement au-dessus des néons. Des paillettes partout, même dans l'évier.`,{hidden:true});
+  const L=S.locs.date_apt;L.d=D.dd;L.who=D.name;L.name=`Chez ${D.name}`;L.hidden=true;dtDoor();if(T3.ok)T3.doorSig=doorSig()}
+/* entrée « invisible » : pas de porte dessinée, on ressort devant le club */
+function dtDoor(){const dm=T3.doorMap,L=S&&S.locs&&S.locs.date_apt;if(!dm||!L)return;const D=P().dates&&P().dates[L.who];const c=D&&dm.byLoc[D.club]||Object.values(dm.byLoc).find(q=>q&&q.cell&&q.cell.d===L.d);
+  if(c)dm.byLoc.date_apt={x:c.x+6,z:c.z,fz:c.fz}}
+function dtCleanup(){delete S.locs.date_apt;if(S.known)delete S.known.date_apt;if(T3.doorMap)delete T3.doorMap.byLoc.date_apt;DATE.lock=null;if(T3.ok)T3.doorSig=doorSig()}
+{const _ch=crowdHere;crowdHere=function(){const L=S&&loc(P().loc);if(L&&L.type==='dateapt')return[];return _ch.apply(this,arguments)}}
+
+/* ---------- la chambre ---------- */
+const DT_BED={x:-1.6,z0:-4.45,z1:-.6,w:2.6,top:.7};
+function buildDateApt(L,W){dtFree();const{hw,hd}=roomShell(L,W,12,9,0x6a4a34,0xc8a0a0,false);const B=DT_BED,bz=(B.z0+B.z1)/2,bl=B.z1-B.z0;
+  /* lit double */
+  addBox(W,B.w+.1,.45,bl,0x3a2418,B.x,.225,bz,{col:true});addBox(W,B.w,.25,bl-.1,0xf4efe8,B.x,.575,bz,{});
+  addBox(W,B.w+.3,1.5,.14,0x4a2c1c,B.x,.75,B.z0,{});addBox(W,B.w+.3,.12,.2,0x5a3624,B.x,1.52,B.z0,{out:0});
+  for(const dx of[-.62,.62])addBox(W,1,.2,.5,0xffffff,B.x+dx,.8,B.z0+.45,{});
+  /* couette : couvre les jambes, l'autre moitié du lit froissée */
+  const D=P().dates&&P().dates[L.who];const qc=['#d86a8a','#7a5ab8','#c8a040','#4a8ab8'];const duv=new THREE.Color(D?qc[(D.name.length)%4]:'#d86a8a').getHex();
+  {const bl2=2.4,bc=B.z1-bl2/2;addBox(W,B.w+.08,.36,bl2,duv,B.x,.88,bc,{});addBox(W,B.w-.3,.12,.3,duv,B.x,1.07,B.z1-bl2+.18,{out:0});addBox(W,.06,.62,bl2,duv,B.x-B.w/2-.05,.62,bc,{out:0});addBox(W,B.w+.08,.62,.06,duv,B.x,.62,B.z1+.03,{out:0});addBox(W,.06,.5,bl2,duv,B.x+B.w/2+.05,.68,bc,{out:0})}
+  addBox(W,.9,.22,.7,duv,B.x-.75,.82,B.z0+1.1,{});
+  T3.boxes.push({x0:B.x-B.w/2-.1,x1:B.x+B.w/2+.05,z0:B.z0,z1:B.z1+.05});
+  /* tables de chevet, lampe, deux tasses de café… jamais bues */
+  for(const sx of[-1,1]){const x=B.x+sx*(B.w/2+.45);addBox(W,.6,.55,.5,0x4a2c1c,x,.275,B.z0+.35,{col:true})}
+  {const x=B.x-B.w/2-.45;addCyl(W,.12,.06,0xc8a040,x,.58,B.z0+.35,{seg:10,out:0});addCyl(W,.025,.35,0xc8a040,x,.78,B.z0+.35,{seg:6,out:0});addCyl(W,.17,.22,0xffe0b0,x,1.04,B.z0+.35,{seg:10,basic:true,out:0})}
+  {const x=B.x+B.w/2+.45;for(const dz of[-.1,.12]){addCyl(W,.05,.1,0xffffff,x+dz,.6,B.z0+.35+dz*.6,{seg:8,out:0});addCyl(W,.042,.012,0x3a2010,x+dz,.652,B.z0+.35+dz*.6,{seg:8,basic:true,out:0})}}
+  /* commode, miroir, vêtements par terre */
+  addBox(W,1.8,1,.55,0x5a3a26,4.3,.5,-hd+.35,{col:true});addBox(W,1.2,1.1,.05,0xc8d8e0,4.3,1.75,-hd+.06,{basic:true,out:0});
+  if(D){const sc=new THREE.Color(D.q.shoes||'#c0204a').getHex();for(const k of[0,1])addBox(W,.1,.12,.26,sc,.6+k*.22,.06,-.2+k*.1,{out:0});
+    const dr=new THREE.Mesh(new THREE.CircleGeometry(.42,7),tm(new THREE.Color(D.q.pants||'#1a1a1a').getHex()));dr.rotation.x=-Math.PI/2;dr.scale.set(1,.7,1);dr.position.set(1.3,.012,.6);W.add(dr)}
+  {const sh=new THREE.Mesh(new THREE.CircleGeometry(.4,6),tm(new THREE.Color(P().look&&P().look.jacket||'#2a3a5a').getHex()));sh.rotation.x=-Math.PI/2;sh.position.set(2.2,.012,1.4);W.add(sh)}
+  addLight(W,'#ffd8a8',B.x,2.6,B.z0+1.5,.9,9);addLight(W,'#fff0d8',2.6,2.4,-hd+1.2,1.1,10);
+  T3.spots.owner={x:B.x,z:B.z0+1};
+  if(D)dtHer(W,D,DATE.pending===D.name);DATE.pending=null}
+NEWROOM.dateapt=buildDateApt;ROOMS.dateapt=[12,9];
+RSTY.dateapt={f:['wood',['#7a5a40']],w:['stripes',['#d8b4ae','#e0beb8']],wl:['wood',['#5a3a26']],c:['plaster',['#e8e0d8']],amb:[0xfff0e0,.9],deco:'dateapt'};
+DECO.dateapt=function(){const{hw,hd}=IR;
+  /* fenêtre : soleil du matin */
+  const t=cvTex('dtwin',64,96,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#8ac8f0');g.addColorStop(.6,'#ffd8a0');g.addColorStop(1,'#ffb070');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.85)';for(let y=6;y<h;y+=9)x.fillRect(0,y,w,3)});
+  rPlane(1.8,1.9,sharedMat('dtwinm',()=>new THREE.MeshBasicMaterial({map:t})),1.6,2.1,-hd+.035,0);
+  rPlane(2.6,4.2,sharedMat('dtbeam',()=>new THREE.MeshBasicMaterial({color:0xffe0a0,transparent:true,opacity:.12,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})),1.2,1.9,-hd+1.6,.5);
+  rug(-1.6,.9,3.4,1.6,'#e8d0c8','#b07a8a');hangPicture('left',-1.5,1.6,'frame',2);hangPicture('right',.5,1.6,'poster',5);plant(hw-.8,hd-1.6);plant(-hw+.7,-hd+.8,true);
+  IR.lights.push([1.6,2.6,-hd+1,'#ffd090',.8,8])};
+function dtFree(){DATE.lock=null;const h=DATE.her;DATE.her=null;if(h){try{p3Free(h.I)}catch(e){}if(h.g.parent)h.g.parent.remove(h.g)}}
+/* elle, allongée sur le dos, en soutien-gorge, les bras derrière la tête */
+function dtPose(t){const o=stZ();o.hipsY=.12;o.hipsRx=-Math.PI/2;const b=Math.sin(t*1.6);o.spRx=-.03*b;
+  o.hdRx=-.12;o.hdRy=-.55+Math.sin(t*.35)*.08;o.hdRz=0;
+  o.shLx=-2.75;o.shLz=.55;o.elL=2.1;o.shRx=-2.75+Math.sin(t*.5)*.05;o.shRz=.55;o.elR=2.1;
+  o.thLx=0;o.thLz=.08;o.thRx=-.12;o.thRz=-.1;o.knL=.08;o.knR=.25;o.anL=o.anR=1.25;return o}
+function dtHer(W,D,wake){const q=Object.assign({},D.q);const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);
+  p3Apply(I,dtPose(0));g.position.set(0,0,0);g.updateMatrixWorld(true);
+  const hp=new THREE.Vector3(),hip=new THREE.Vector3();I.bones[P3I.head].getWorldPosition(hp);I.bones[P3I.hips].getWorldPosition(hip);
+  const B=DT_BED;g.position.set(B.x+.35-hp.x,B.top+.17-hip.y,B.z0+.55-hp.z);
+  const ad=OPTS.adult===true;const col=D.col||D.q.jacket||'#c0204a';const bust=stBust(I,D.bs||1,ad?[q.skin,col]:col,ad?[true,false]:false,ad?[col,null]:null);
+  DATE.her={g,I,bust,t:0};
+  if(wake){const lines=[[1.4,`Bonjour toi… Bien dormi ?`],[6,pick([`Le café ? Euh… on le boira une autre fois.`,`Ne dis rien aux filles du club, hein.`,`Tu ronfles, tu sais ?`,`T'as pas l'air pressé de partir, toi.`])],[10.5,`Reviens quand tu veux.`]];
+    DATE.lock={sx:B.x+B.w/2+.12,sz:B.z0+2.3,fx:1,fz:0,t:0,dur:14,lines,said:{},cx:-1.45,cy:2.9,cz:-1.3,lx:B.x+.35,ly:.8,lz:B.z0+.95}}}
+/* bulle au-dessus de sa tête (elle est allongée : l'ancre par défaut serait au plafond) */
+function dtSay(line,dur){const h=DATE.her;if(!h)return;bubble(h.g,line,dur);const b=T3.bubbles.find(x=>x.g===h.g);if(b&&b.s){const v=new THREE.Vector3();h.I.bones[P3I.head].getWorldPosition(v);v.y+=.75;v.x+=.2;h.g.worldToLocal(v);b.s.position.copy(v)}}
+function dtTick(dt){const h=DATE.her;if(h){h.t+=dt;p3Apply(h.I,dtPose(h.t));stBustTick(h,dt)}
+  const lk=DATE.lock;if(!lk)return;if(!IR||P().loc!=='date_apt'||S.fight){DATE.lock=null;return}lk.t+=dt;
+  for(const[tt,line]of lk.lines)if(lk.t>=tt&&!lk.said[tt]){lk.said[tt]=1;dtSay(line,3.6)}
+  if(lk.t>=lk.dur){DATE.lock=null;if(T3.player){T3.player.position.set(DT_BED.x+DT_BED.w/2+.9,0,DT_BED.z0+2.6);faceTo(T3.player,-1,0)}if(typeof render==='function')try{render()}catch(e){}}}
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
