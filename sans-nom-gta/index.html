@@ -12201,7 +12201,7 @@ function p3Merge(parts,withOut){const P=[],N=[],C=[],S=[],OP=[],OS=[];const v=ne
   return{geo:mk(P,S,N,C),ogeo:withOut&&OP.length?mk(OP,OS):null,tris:P.length/9}}
 
 /* ---------- construction du modèle à partir de la palette ---------- */
-function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0].join('|')}
+function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0,q.crop?1:0,q.heels?1:0].join('|')}
 function p3Build(q){
   const B=[];const root=new THREE.Object3D();for(const[,p,x,y,z]of P3B){const o=new THREE.Object3D();o.position.set(x,y,z);o.userData.bi=B.length;(p<0?root:B[p]).add(o);B.push(o)}
   const parts=[];
@@ -12228,9 +12228,11 @@ function p3Build(q){
     if(!q.coat&&legs!=='skirt'){const bg=new THREE.CylinderGeometry(.169,.168,.036,8);bg.scale(1,1,.64);add(hips,bg,'#2a2220',0,.04,0,{out:false});add(hips,box(.045,.032,.02),'#c8b060',0,.04,.106,{out:false})}}
   /* torse */
   {const rt=fem?.178:.19,rb=fem?.15:.155,h=.45;
-    const sg=new THREE.CylinderGeometry(rt,rb,h,8);sg.translate(0,h/2,0);sg.scale(1,1,.58);add(spine,sg,open?SH:tpat(JK,h));
+    const sg=new THREE.CylinderGeometry(rt,rb,h,8,q.crop?4:1);sg.translate(0,h/2,0);sg.scale(1,1,.58);add(spine,sg,open?SH:tpat(JK,h));
     if(open){const jg=new THREE.CylinderGeometry(rt+.018,rb+.015,h+.03,10,4,false,.34,Math.PI*2-.68);jg.translate(0,(h+.03)/2-.02,0);jg.scale(1,1,.6);add(spine,jg,tpat(JK,h));
       if(q.pat==='logo'||q.badge){}const cg=new THREE.CylinderGeometry(.098,.125,.075,8,1,true,.7,Math.PI*2-1.4);cg.scale(1,1,.78);add(spine,cg,JK,0,.485,-.004,{out:false})}
+    else if(q.crop){/* haut court : ventre nu */const cr=(x,y)=>y>h*.5?JK:SK;parts[parts.length-1].col=cr;const jg=new THREE.CylinderGeometry(rt+.012,rt-.004,h*.5,10,2);jg.translate(0,h*.75,0);jg.scale(1,1,.6);add(spine,jg,JK);
+      add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),SK,0,.46,0,{out:false})}
     else{const jg=new THREE.CylinderGeometry(rt+.012,rb+.01,h+.02,10,4);jg.translate(0,(h+.02)/2-.012,0);jg.scale(1,1,.6);add(spine,jg,tpat(JK,h));
       add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),p3Mix(JK,'#000000',.15),0,.46,0,{out:false})}
     if(fem&&!q.coat){for(const s of[1,-1])add(spine,new THREE.IcosahedronGeometry(.055,0),open?SH:JK,s*.06,.3,.075,{s:[1,.8,.7],out:false})}
@@ -12290,7 +12292,7 @@ function p3Build(q){
     add(kn,new THREE.IcosahedronGeometry(.064,0),bare?SK:PN);add(kn,limb(.065,.054,P3LS),bare?SK:PN);
     if(!bare)add(kn,limb(.062,.064,.04),p3Mix(PN,'#ffffff',.12),0,-P3LS+.045,0,{out:false});
     add(an,box(.104,.036,.255),SOLE,0,-.064,.05);add(an,box(.094,.066,.2),SO,0,-.024,.032);add(an,box(.092,.05,.07),SO,0,-.034,.148,{r:[.25,0,0]});
-    add(an,box(.07,.05,.03),SO,0,0,-.07,{out:false});if(!p3Dark(SO))add(an,box(.05,.012,.08),SOLE,0,.011,.075,{out:false})}
+    add(an,box(.07,.05,.03),SO,0,0,-.07,{out:false});if(q.heels){add(an,box(.034,.085,.034),SO,0,-.07,-.078)}if(!p3Dark(SO))add(an,box(.05,.012,.08),SOLE,0,.011,.075,{out:false})}
   if(legs==='skirt'){const sg=new THREE.CylinderGeometry(.17,.25,.34,10,1,true);sg.translate(0,-.17,0);sg.scale(1,1,.72);add(hips,sg,PN,0,.04,0)}
   root.updateMatrixWorld(true);return p3Merge(parts,true)}
 /* coiffures (repère : centre de la tête, avant = +z) */
@@ -13338,6 +13340,251 @@ const TV_YELL={me:[`« Dégage de la route ! »`,`« Tu te crois où, là ? »`,
 /* le joueur est-il planté là ? (pour savoir si on peut le contourner) */
 {const _l=loop3;loop3=function(){_l();try{if(!T3.player)return;const p=T3.player.position,s=TV.pl;const n=performance.now(),dt=Math.min(.1,(n-(s.lt||n))/1000);s.lt=n;
   if(Math.hypot(p.x-s.x,p.z-s.z)<.04*Math.max(1,dt/.016))s.still+=dt;else s.still=0;s.x=p.x;s.z=p.z}catch(e){}}}
+/* ===================== CLUBS DE STRIP-TEASE =====================
+   Deux clubs ouverts de 20 h à 5 h : « Le Satin Rouge » (Westgate, populaire) et le « Club Opaline »
+   (Downtown, chic et plus cher). Entrée payante au videur, une fois par nuit.
+   Intérieur : grande scène avec deux barres, passerelle et plateau rond avec une troisième barre,
+   bar, banquettes, salon VIP fermé par des rideaux, néons et lumières de scène.
+   Danseuses en tenue de club (haut court, mini-short, talons), animées : déhanché contre la barre,
+   tours de barre, descente le long de la barre, défilé sur la passerelle.
+   Actions : glisser un billet (la danseuse vient au bord de la scène), faire pleuvoir les billets
+   (ils volent et s'accumulent sur la scène), danse privée dans le salon VIP, bouteille de champagne. */
+const STRIP={
+  defs:[
+    {id:'satin_rouge',d:'kabuki',name:`Le Satin Rouge`,sign:'SATIN ROUGE',tier:0,cover:20,tip:10,rain:100,priv:60,champ:60,neon:'#ff2e6a',acc:'#b57cff',
+      desc:`Un club de strip-tease de quartier : néons rouges, banquettes en skaï, musique trop forte et danseuses qui connaissent tous les habitués par leur prénom.`},
+    {id:'club_opaline',d:'city',name:`Club Opaline`,sign:'OPALINE',tier:1,cover:40,tip:20,rain:200,priv:120,champ:150,neon:'#c8a2ff',acc:'#f2c94c',
+      desc:`Le cabaret le plus chic de Downtown : velours, laiton, champagne hors de prix et danseuses de revue sous les projecteurs.`}],
+  names:['Roxane','Jade','Scarlett','Luna','Bella','Cherry','Nikita','Candy','Ambre','Vénus','Électra','Mia','Sasha','Dolorès','Kiki','Orchidée','Rubis','Sienna','Paloma','Zoé'],
+  skin:['#f1c9a5','#e8b894','#d9a77f','#b07850','#8a5a3a','#6a4028'],hair:['#1a1210','#3a2414','#6a3a1a','#e8d08a','#a83a2a','#ff7ad0','#e8e8f0','#1a1a1a'],
+  hs:['long','ponytail','bob','bun','curly','long','ponytail'],
+  pal:[{top:['#c0204a','#ff3e7f','#1a1a1a','#e8e8f0','#7a2ab8'],bot:['#1a1a1a','#c0204a','#2a0a18','#ff3e7f'],sh:['#c0204a','#1a1a1a','#e8e8f0']},
+       {top:['#f2c94c','#e8e8f0','#1a1a1a','#9a6aff','#2ec8c8'],bot:['#1a1a1a','#e8e8f0','#c8a040'],sh:['#c8c8d0','#f2c94c','#1a1a1a']}],
+  D:[],bills:[],rain:null,priv:null};
+const STY=.6;/* hauteur de la scène */
+function stripDef(L){return L&&L.strip?STRIP.defs.find(e=>e.id===L.id)||null:null}
+function stripNight(){return dayN()-(hour()<12?1:0)}
+
+/* ---------- création des lieux (nouvelle partie et anciennes sauvegardes) ---------- */
+function stripEnsure(){if(!S||!S.locs||!S.dist)return;let add=false;
+  for(const e of STRIP.defs){if(!S.dist[e.d]||!RUE[e.d])continue;let L=S.locs[e.id];
+    if(!L){mkLoc(e.id,e.d,'club',e.name,e.desc,{});L=S.locs[e.id];add=true;
+      try{const sx=R()<.5?'F':'M';const n=mkNpc({role:'barman',d:e.d,sexe:sx,job:sx==='F'?'barmaid':'barman',sched:[[19,6,e.id]]});L.owner=n.id;buildRoutine(n)}catch(err){console.error(err)}}
+    L.strip=1;L.hrs={d:[0,1,2,3,4,5,6],o:20,c:5}}
+  if(add&&typeof T3!=='undefined')T3.doorSig=null}
+{const _el=ensureLifeLocs;ensureLifeLocs=function(){const r=_el.apply(this,arguments);try{stripEnsure()}catch(e){console.error(e)}return r}}
+
+/* ---------- portes : on ne déplace pas celles des autres lieux ---------- */
+{const _pd=planDoors;planDoors=function(){const hid={};if(S&&S.locs)for(const e of STRIP.defs)if(S.locs[e.id]){hid[e.id]=S.locs[e.id];delete S.locs[e.id]}
+  let r;try{r=_pd.apply(this,arguments)}finally{if(S&&S.locs)Object.assign(S.locs,hid)}
+  try{stripDoors()}catch(e){console.error(e)}return r}}
+function stripDoors(){const dm=T3.doorMap;if(!dm||!S)return;
+  for(const e of STRIP.defs){if(!S.locs[e.id])continue;const used=new Set();for(const id in dm.byLoc){const q=dm.byLoc[id];if(q&&q.cell)used.add(q.cell)}
+    const st=T3.stations&&T3.stations[e.d];if(st&&st.cell)used.add(st.cell);
+    const cells=[];for(const row of CELLS)for(const c of row)if(c&&c.d===e.d&&!c.wet&&!c.blvd)cells.push(c);if(!cells.length)continue;
+    const mx=cells.reduce((a,c)=>a+c.cx,0)/cells.length,mz=cells.reduce((a,c)=>a+c.cz,0)/cells.length;
+    const sc=c=>Math.hypot(c.cx-mx,c.cz-mz)+(c.zone==='city'?0:400);cells.sort((p,q)=>sc(p)-sc(q));
+    const free=cells.filter(c=>!used.has(c)&&!dm.force[c.a+','+c.b]);let c=free[Math.min(free.length-1,3+e.tier*2)],off=0;
+    if(!c){c=cells[Math.min(cells.length-1,4)];off=-8}
+    dm.force[c.a+','+c.b]=1;const ii=inner(c);dm.byLoc[e.id]={x:c.cx+off,z:ii.z1+2.2,fz:ii.z1,cell:c}}}
+/* façade : néon rose et enseigne « SHOW » */
+{const _da=doorAt;doorAt=function(g,ch,id,q,neon){const e=STRIP.defs.find(x=>x.id===id);if(e)neon=e.neon;const r=_da.call(this,g,ch,id,q,neon);
+  if(e)try{const sm=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.8),signMatC('★ LIVE SHOW ★',e.acc,false));sm.position.set(q.x,5.45,q.fz+.09);g.add(sm);
+    for(const sx of[-1,1]){const b=new THREE.Mesh(sgeo('stfb',()=>new THREE.BoxGeometry(.12,2.9,.12)),sharedMat('stfm'+e.neon,()=>bm(new THREE.Color(e.neon).getHex())));b.position.set(q.x+sx*1.35,1.6,q.fz+.16);g.add(b)}}catch(err){}
+  return r}}
+
+/* ---------- le videur : entrée payante, une fois par nuit ---------- */
+{const _en=enterLoc;enterLoc=function(id){try{const L=S&&S.locs[id];const e=stripDef(L);
+    if(e&&!L.closed&&isOpen(L)&&P().loc!==id&&!(S.heist&&S.heist.t===id)){const p=P();p.stripPaid=p.stripPaid||{};const k=stripNight();
+      if(p.stripPaid[id]!==k){if(p.eddies<e.cover){showToast(`Le videur te barre la route : l'entrée coûte ${e.cover} $, et tu ne les as pas.`);T3.cool=1.2;return}
+        p.eddies-=e.cover;p.stripPaid[id]=k;log(`Tu paies l'entrée au videur : ${e.cover} $. Il te tamponne le poignet.`,'dim')}}}catch(err){console.error(err)}
+  return _en.apply(this,arguments)}}
+
+/* ---------- la salle ---------- */
+function stOnStage(x,z){return(Math.abs(x)<=4&&z>=-7&&z<=-3.4)||(Math.abs(x)<=.8&&z>-3.4&&z<=.6)||Math.hypot(x,z-1.3)<=1.3}
+function buildStrip(L,W){stripFree();const e=stripDef(L)||STRIP.defs[0];const lux=e.tier>0;const nc=new THREE.Color(e.neon).getHex(),ac=new THREE.Color(e.acc).getHex();
+  const{hw,hd}=roomShell(L,W,22,16,lux?0x1a1420:0x1a0a12,lux?0x241a30:0x2a0c18,false);
+  const stg=lux?0x2c2632:0x1c1216,chrome=0xe8e8f0,sofa=lux?0x5a2a7a:0x8a1a2a,wood=lux?0x2a1a14:0x3a1420;
+  /* scène, passerelle, plateau rond */
+  addBox(W,8,STY,3.6,stg,0,STY/2,-5.2,{col:true});addBox(W,8.06,.06,.08,nc,0,STY,-3.4,{basic:true,out:0});
+  addBox(W,1.6,STY,4,stg,0,STY/2,-1.4,{col:true});for(const sx of[-1,1])addBox(W,.06,.06,4,nc,sx*.82,STY,-1.4,{basic:true,out:0});
+  addCyl(W,1.3,STY,stg,0,STY/2,1.3,{seg:24});T3.boxes.push({x0:-1.3,x1:1.3,z0:0,z1:2.6});
+  {const ring=new THREE.Mesh(new THREE.TorusGeometry(1.31,.035,6,32),bm(nc));ring.rotation.x=Math.PI/2;ring.position.set(0,STY,1.3);W.add(ring)}
+  for(const[x,z]of[[-2.2,-5],[2.2,-5],[0,1.3]]){addCyl(W,.045,4.6-STY,chrome,x,STY+(4.6-STY)/2,z,{seg:8,out:0});addCyl(W,.16,.05,chrome,x,STY+.025,z,{seg:12,out:0})}
+  /* bar */
+  addBox(W,1,1.1,6.6,wood,-9.2,.55,.2,{col:true});addBox(W,1.2,.08,6.8,lux?0xe8e0d0:0x141414,-9.2,1.14,.2,{out:0});addBox(W,.06,.06,6.6,nc,-8.68,.25,.2,{basic:true,out:0});
+  addBox(W,.4,1,6,0x140c10,-10.75,1.4,.2,{out:0});
+  for(let z=-2.6;z<=3;z+=.3)for(const y of[1.12,1.62])addBox(W,.1,.3,.1,pick([0x2ee6d6,0xf2c94c,0xff3e7f,0x9fd6a0,0xe8e8e8,0xc87a2a]),-10.55,y+.15,z,{basic:true,out:0});
+  for(const z of[-2.4,-.9,.6,2.1]){addCyl(W,.05,.72,0x333333,-8.2,.36,z,{seg:6,out:0});addCyl(W,.24,.08,sofa,-8.2,.76,z,{seg:10})}
+  T3.spots.owner={x:-10.1,z:.2};
+  /* banquettes et tables */
+  for(const z of[-1.2,2.6]){addBox(W,.8,.5,2.4,sofa,10.25,.25,z,{col:true});addBox(W,.25,1.1,2.4,sofa,10.75,.55,z,{out:0});addCyl(W,.45,.06,0x111111,9.1,.7,z,{seg:14,out:0});addCyl(W,.06,.7,chrome,9.1,.35,z,{seg:6,out:0});T3.boxes.push({x0:8.7,x1:9.5,z0:z-.4,z1:z+.4})}
+  for(const[x,z]of[[-5.4,3.6],[5.2,3.9],[-5.6,-1.4],[5.4,.4]]){addCyl(W,.42,.06,0x111111,x,.72,z,{seg:14,out:0});addCyl(W,.06,.72,chrome,x,.36,z,{seg:6,out:0});T3.boxes.push({x0:x-.35,x1:x+.35,z0:z-.35,z1:z+.35});
+    for(let k=0;k<3;k++){const a=k*2.1+.4;addCyl(W,.22,.45,sofa,x+Math.cos(a)*.85,.22,z+Math.sin(a)*.85,{seg:10})}}
+  /* tabourets du bord de scène */
+  for(let k=0;k<6;k++){const a=.25+k*(Math.PI-.5)/5;addCyl(W,.2,.62,0x222222,Math.cos(a)*1.9,.31,1.3+Math.sin(a)*1.9,{seg:8,out:0})}
+  for(const z of[-2.6,-1,.4])for(const sx of[-1,1])addCyl(W,.2,.62,0x222222,sx*1.45,.31,z,{seg:8,out:0});
+  /* salon VIP fermé par des rideaux */
+  const cur=lux?0x4a1a6a:0x7a0a1a;addBox(W,.12,2.8,4,cur,6.2,1.4,-5.6,{col:true});STRIP.vip=[addBox(W,1.4,2.8,.12,cur,6.9,1.4,-3.6,{col:true}),addBox(W,2,2.8,.12,cur,9.8,1.4,-3.6,{col:true})];
+  for(const x of[7.65,8.75])STRIP.vip.push(addCyl(W,.05,.95,0xc8a040,x,.48,-3.55,{seg:6,out:0}));STRIP.vip.push(addBox(W,1.1,.05,.05,0xb01030,8.2,.85,-3.55,{basic:true,out:0}));T3.boxes.push({x0:7.6,x1:8.8,z0:-3.7,z1:-3.5});
+  addBox(W,.8,.62,2.6,sofa,10.35,.31,-5.7,{});addBox(W,.22,1.25,2.6,sofa,10.82,.62,-5.7,{out:0});
+  /* cabine du DJ */
+  addBox(W,2.2,1.1,1,0x141418,-8.4,.55,-6.6,{col:true});addBox(W,2,.05,.06,ac,-8.4,1.05,-6.08,{basic:true,out:0});
+  addLight(W,'#ff9ad0',-8.6,2.8,.2,1,10);
+  stripDancers(L,W,e)}
+NEWROOM.strip=buildStrip;NEWROOM.strip2=buildStrip;ROOMS.strip=ROOMS.strip2=[22,16];
+RSTY.strip={f:['carpet',['#2a0a16']],w:['stripes',['#2a0c1c','#341024']],wl:['wood',['#1a0a10']],c:['metal',['#120a10']],amb:[0xff6a9a,.5],deco:'strip'};
+RSTY.strip2={f:['carpet',['#1c1430']],w:['stripes',['#221a34','#2a2040']],wl:['wood',['#2a1a12']],c:['metal',['#14101a']],amb:[0xc8a0ff,.55],deco:'strip'};
+/* la pièce est construite avec un type temporaire pour son décor ; le lieu reste un « club » pour le reste du jeu */
+{const _br=buildRoom;buildRoom=function(L,W){const e=stripDef(L);if(!e)return _br.apply(this,arguments);const t0=L.type;L.type=e.tier?'strip2':'strip';try{return _br.apply(this,arguments)}finally{L.type=t0}}}
+
+function stNeon(side,u,y,txt,col,w,h){const p=wallAt(side,u,y);const t=cvTex('stneon'+txt+col,512,128,(x,W_,H_)=>{x.clearRect(0,0,W_,H_);x.font='bold italic 74px Inter,sans-serif';x.textAlign='center';x.textBaseline='middle';x.shadowColor=col;x.shadowBlur=22;x.fillStyle=col;x.fillText(txt,W_/2,H_/2);x.shadowBlur=0;x.fillStyle='#fff';x.globalAlpha=.55;x.fillText(txt,W_/2,H_/2)});
+  const m=sharedMat('stneonm'+txt+col,()=>new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));const s=rPlane(w,h,m,p.x,p.y,p.z+(side==='back'?.03:0),p.ry);if(side!=='back')s.position.x-=Math.sign(p.x)*.03;IR.fx.push({k:'neon',o:s,t:Math.random()*9});return s}
+DECO.strip=function(){const e=stripDef(IR.L)||STRIP.defs[0];const{hw,hd}=IR;
+  /* miroir derrière la scène */
+  const mt=cvTex('stmirror',64,64,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#3a3040');g.addColorStop(.45,'#8a8098');g.addColorStop(.55,'#c8c0d8');g.addColorStop(1,'#2a2430');x.fillStyle=g;x.fillRect(0,0,w,h)});
+  rPlane(7.6,3.1,sharedMat('stmirm',()=>new THREE.MeshBasicMaterial({map:mt,color:0xb0a8c0})),0,2.25,-hd+.025,0);
+  stNeon('back',0,4.15,e.sign,e.neon,6,1.5);stNeon('back',-7.6,3.4,'SHOW',e.acc,2.6,.65);stNeon('left',-5,1.7,'BAR',e.acc,2,.5);
+  {const s=new THREE.Mesh(sgeo('stvip',()=>new THREE.PlaneGeometry(1.6,.5)),sharedMat('stneonm'+'VIP'+e.neon,()=>new THREE.MeshBasicMaterial({map:cvTex('stneon'+'VIP'+e.neon,512,128,(x,W_,H_)=>{x.font='bold italic 90px Inter,sans-serif';x.textAlign='center';x.textBaseline='middle';x.shadowColor=e.neon;x.shadowBlur=22;x.fillStyle=e.neon;x.fillText('VIP',W_/2,H_/2)}),transparent:true,depthWrite:false})));s.position.set(8.2,2.45,-3.52);IR.W.add(s)}
+  /* faisceaux de lumière sur les barres */
+  for(const[x,z]of[[-2.2,-5],[2.2,-5],[0,1.3]]){const c=new THREE.Mesh(sgeo('stcone',()=>new THREE.ConeGeometry(1.05,3.8,18,1,true)),sharedMat('stconem'+e.neon,()=>new THREE.MeshBasicMaterial({color:new THREE.Color(e.neon).getHex(),transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})));c.position.set(x,STY+1.9,z);IR.ceil.add(c)}
+  for(const[x,z]of[[-2.2,-5],[2.2,-5],[0,1.3]]){const p=new THREE.Mesh(sgeo('stpool',()=>{const g=new THREE.CircleGeometry(1,20);g.rotateX(-Math.PI/2);return g}),sharedMat('stpoolm'+e.neon,()=>new THREE.MeshBasicMaterial({color:new THREE.Color(e.neon).getHex(),transparent:true,opacity:.16,depthWrite:false,blending:THREE.AdditiveBlending})));p.position.set(x,STY+.012,z);IR.W.add(p)}
+  for(const[x,z]of[[-5.4,3.6],[5.2,3.9],[-5.6,-1.4],[5.4,.4]]){const b=new THREE.Mesh(sgeo('stcandle',()=>new THREE.CylinderGeometry(.05,.05,.12,8)),sharedMat('stcandlem',()=>bm(0xffc070)));b.position.set(x,.81,z);IR.W.add(b)}
+  hangPicture('right',3.4,1.5,'poster',4,.8);hangPicture('left',3.6,1.5,'poster',0,.8);
+  IR.smoke=.8;dustMotes(.6);
+  IR.lights.push([0,3.7,-5,e.neon,1.7,13,'strip'],[0,3.4,1.3,e.acc,1.2,9,'strip'],[8.4,2.4,-5.7,'#ff4070',.9,6,'strip'])};
+
+/* ---------- les danseuses ---------- */
+function stripDancers(L,W,e){if(!isOpen(L)||L.closed)return;const r=tRand(stripNight(),e.tier+3,17);const N=STRIP.names.length;const used=new Set();const pal=STRIP.pal[e.tier];
+  const rp=a=>a[Math.floor(r()*a.length)];
+  [{x:-2.2,z:-5},{x:0,z:1.3},{x:2.2,z:-5}].forEach((pl,k)=>{let ni=Math.floor(r()*N);while(used.has(ni))ni=(ni+1)%N;used.add(ni);
+    const top=rp(pal.top);let bot=rp(pal.bot);if(bot===top)bot='#1a1a1a';
+    const q={fem:true,crop:true,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
+    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);
+    const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20};
+    g.position.set(d.x,d.y,d.z);STRIP.D.push(d)})}
+function stripFree(){STRIP.vip=null;for(const d of STRIP.D){try{p3Free(d.I)}catch(e){}if(d.g.parent)d.g.parent.remove(d.g)}STRIP.D=[];STRIP.bills=[];STRIP.rain=null;STRIP.priv=null}
+{const _dw=disposeWorld;disposeWorld=function(){try{stripFree()}catch(e){}return _dw.apply(this,arguments)}}
+
+/* poses (mêmes axes que les persos 3D : bras levé = shRx négatif, cuisse en avant = thLx négatif) */
+const STSEQ=[['sway',7],['spin',5.5],['slide',6],['sway',5],['spin',4.5],['slide',5]];
+function stZ(){const o={};for(const k of P3K)o[k]=0;return o}
+function stLeg(a,k){return P3LT*Math.cos(a)+P3LS*Math.cos(a+k)+.0825}
+function stStand(o,lift){o.hipsY=.062+Math.max(stLeg(o.thLx,o.knL)*Math.cos(o.thLz),stLeg(o.thRx,o.knR)*Math.cos(o.thRz))+(lift||0);return o}
+function stFlat(o){o.anL=-(o.thLx+o.knL);o.anR=-(o.thRx+o.knR);return o}
+const STPOSE={
+  sway(t){const o=stZ();const s=Math.sin(t*2.4),c=Math.cos(t*1.2);
+    o.hipsRz=s*.13;o.spRz=-s*.17;o.hipsRy=c*.22;o.spRy=-c*.12;o.hdRz=s*.07;o.hdRy=-c*.15;o.hdRx=-.06;
+    o.thLz=.05-o.hipsRz;o.thRz=-.05-o.hipsRz;o.knL=.06+.28*Math.max(0,s);o.knR=.06+.28*Math.max(0,-s);o.thLx=-.14*Math.max(0,s);o.thRx=-.14*Math.max(0,-s);stFlat(o);
+    o.shRx=-2.75;o.shRz=-.12;o.elR=-.25;o.wrR=.2;o.shLx=-2.3+Math.sin(t*1.2)*.35;o.shLz=.45;o.elL=-1.8;return stStand(o)},
+  spin(t,a){const o=stZ();const w=Math.sin(a*1.3);
+    o.shRx=-2.9;o.shRz=-.38;o.elR=-.12;o.spRz=-.22;o.hipsRz=-.08;o.hdRx=-.28;o.hdRz=-.1;o.spRx=-.12;
+    o.thLx=.45+w*.12;o.thLz=.32;o.knL=.12;o.thRx=-1.05;o.knR=1.55;o.thRz=-.08;o.anL=.35;o.anR=.3;
+    o.shLx=-.7+w*.3;o.shLz=1.25;o.elL=-.3;
+    const st=stStand(stZ());o.hipsY=st.hipsY+.12+.07*Math.sin(a);return o},
+  slide(t){const o=stZ();const k=(1-Math.cos(t*1.25))/2;
+    o.thLx=o.thRx=-1.25*k;o.knL=o.knR=2.3*k;o.thLz=.1*k;o.thRz=-.1*k;stFlat(o);o.spRx=.22*k;o.hdRx=-.1-.15*k;o.hipsRy=Math.sin(t*1.9)*.12;o.spRy=-o.hipsRy*.6;
+    o.shLx=o.shRx=-2.85;o.shLz=.28;o.shRz=-.28;o.elL=o.elR=-.55;return stStand(o)},
+  walk(ph){const o=stZ();const s=Math.sin(ph),c=Math.cos(ph);
+    o.thLx=-s*.42;o.thRx=s*.42;o.knL=.1+.8*Math.max(0,c);o.knR=.1+.8*Math.max(0,-c);o.anL=-.2*s;o.anR=.2*s;o.thLz=-.05;o.thRz=.05;
+    o.hipsRz=c*.12;o.spRz=-c*.1;o.hipsRy=-s*.18;o.spRy=s*.12;o.hdRy=-o.spRy*.6;
+    o.shLx=s*.12;o.shLz=.55;o.elL=-1.55;o.shRx=-s*.35;o.shRz=-.14;o.elR=-.4;return stStand(o)},
+  tip(t){const o=stZ();o.thLx=o.thRx=-1.0;o.knL=o.knR=1.9;o.thLz=.12;o.thRz=-.12;stFlat(o);o.spRx=.32;o.hdRx=-.3;
+    if(t<1.3){o.shRx=-1.35;o.shRz=-.1;o.elR=-2.35}else{const u=Math.min(1,(t-1.3)/.35);o.shRx=-1.35-.4*u;o.shRz=-.1-.2*u;o.elR=-2.35+2.15*u}
+    o.shLx=-.55;o.shLz=.2;o.elL=-.7;return stStand(o)},
+  priv(t){const o=stZ();const s=Math.sin(t*1.6),roll=Math.sin(t*1.1);const dip=(1-Math.cos(t*.8))/2*.6;
+    o.hipsRz=s*.16;o.spRz=-s*.2;o.spRx=roll*.16;o.hipsRx=-roll*.08;o.hdRx=-roll*.14;o.hdRz=s*.08;
+    o.thLx=o.thRx=-.55*dip;o.knL=o.knR=1.1*dip;o.thLz=.06-o.hipsRz;o.thRz=-.06-o.hipsRz;stFlat(o);
+    o.shLx=o.shRx=-2.6;o.shLz=.4;o.shRz=-.4;o.elL=-1.4+s*.3;o.elR=-1.4-s*.3;return stStand(o)}};
+
+/* déplacements sur la scène */
+function stEdge(px,pz){const cl=(v,a,b)=>Math.max(a,Math.min(b,v));const c=[{x:cl(px,-3.5,3.5),z:cl(pz,-6.5,-3.9)},{x:cl(px,-.35,.35),z:cl(pz,-3.9,.6)}];
+  {const dx=px,dz=pz-1.3,dl=Math.hypot(dx,dz)||1;const r=Math.min(.85,dl);c.push({x:dx/dl*r,z:1.3+dz/dl*r})}
+  c.sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz));return c[0]}
+function stPath(d,tx,tz){const zn=z=>z<-3.6?0:1;const p=[];if(zn(d.z)!==zn(tz))p.push({x:0,z:-3.75});p.push({x:tx,z:tz});return p}
+function stGo(d,tx,tz,next){d.path=stPath(d,tx,tz);d.mode='go';d.next=next;d.tt=0}
+function stHome(d){stGo(d,d.pole.x+.38,d.pole.z,'pole')}
+function stNearest(){const p=T3.player&&T3.player.position;if(!p)return null;let b=null,bd=1e9;for(const d of STRIP.D){if(d.mode==='priv')continue;const dd=Math.hypot(d.x-p.x,d.z-p.z);if(dd<bd){bd=dd;b=d}}return b}
+function stComeTip(d,off){const p=T3.player.position;const tg=stEdge(p.x+(off||0),p.z);if(d.mode==='tip'){d.tt=Math.min(d.tt,1);return}stGo(d,tg.x,tg.z,'tip')}
+
+const ST_THX=[`Merci, mon cœur !`,`T'es adorable, toi.`,`Oh, un généreux ce soir !`,`Celle-là, je la garde pour mes études.`,`Reste encore un peu…`,`Merci chou !`];
+const ST_RAIN=[`Il pleut des billets !`,`Oh là là, quelle soirée !`,`Toi, tu as gagné ma soirée.`];
+const ST_CROWD=[`Wouhou !`,`Eh ben, on se gêne pas !`,`Le roi de la soirée !`,`Mais il est millionnaire ou quoi ?`];
+
+function stripTick(dt){if(!IR||!STRIP.D.length&&!STRIP.bills.length)return;const now=T3.time;const pl=T3.player.position;const f=1-Math.exp(-dt*8);
+  for(const d of STRIP.D){let tg,px=d.x,pz=d.z,yawT=d.yaw,snap=false;const t=now+d.seed;
+    if(d.mode==='pole'){d.st+=dt;if(d.st>STSEQ[d.si][1]){d.st=0;d.si=(d.si+1)%STSEQ.length;if(STSEQ[d.si][0]==='spin')d.a=Math.atan2(d.z-d.pole.z,d.x-d.pole.x)}
+      const m=STSEQ[d.si][0];
+      if(m==='sway'){px=d.pole.x+.38;pz=d.pole.z;yawT=0;tg=STPOSE.sway(t)}
+      else if(m==='spin'){const ramp=Math.min(1,d.st/.6)*Math.min(1,(STSEQ[d.si][1]-d.st)/.6+.2);d.a+=dt*2.3*ramp;px=d.pole.x+Math.cos(d.a)*.42;pz=d.pole.z+Math.sin(d.a)*.42;yawT=-d.a;tg=STPOSE.spin(t,d.a)}
+      else{px=d.pole.x;pz=d.pole.z+.3;yawT=0;tg=STPOSE.slide(d.st)}}
+    else if(d.mode==='go'){const w=d.path&&d.path[0];if(!w){d.mode=d.next||'pole';d.tt=0;d.st=0;tg=d.cur}
+      else{const dx=w.x-d.x,dz=w.z-d.z,dl=Math.hypot(dx,dz);const step=Math.min(dl,2.1*dt);if(dl<.05)d.path.shift();else{d.x+=dx/dl*step;d.z+=dz/dl*step;yawT=Math.atan2(dx,dz)}
+        d.ph+=step/(.23*P3.MS);px=d.x;pz=d.z;tg=STPOSE.walk(d.ph)}}
+    else if(d.mode==='tip'){d.tt+=dt;yawT=Math.atan2(pl.x-d.x,pl.z-d.z);tg=STPOSE.tip(d.tt);if(d.tt>1.4&&!d.said){d.said=1;bubble(d.g,pick(d.rain?ST_RAIN:ST_THX),2.6)}
+      if(d.tt>3.4){d.said=0;d.rain=0;stHome(d)}}
+    else if(d.mode==='priv'){const pv=STRIP.priv;yawT=Math.PI/2+Math.sin(t*.5)*.3;tg=STPOSE.priv(pv?pv.t:t);px=d.x;pz=d.z}
+    if(!tg)tg=STPOSE.sway(t);
+    if(d.mode!=='go'){d.x+=(px-d.x)*(1-Math.exp(-dt*9));d.z+=(pz-d.z)*(1-Math.exp(-dt*9))}
+    d.yaw=p3AngLerp(d.yaw,yawT,1-Math.exp(-dt*(d.mode==='pole'?12:9)));
+    if(!d.cur){d.cur={};for(const k of P3K)d.cur[k]=tg[k]}else for(const k of P3K)d.cur[k]+=(tg[k]-d.cur[k])*f;
+    p3Apply(d.I,d.cur);d.g.position.set(d.x,d.y,d.z);d.g.rotation.y=d.yaw}
+  /* billets */
+  const R_=STRIP.rain;if(R_){R_.t-=dt;while(R_.n>0&&R_.t<=0){R_.n--;R_.t+=.045;const a=Math.random()*6.28;stBill(pl.x+Math.cos(a)*.4,2.3+Math.random()*.4,pl.z+Math.sin(a)*.4,(R_.tx-pl.x)*.35+grr(-1.4,1.4),grr(1.5,3.2),(R_.tz-pl.z)*.35+grr(-1.2,1.2),true)}if(R_.n<=0)STRIP.rain=null}
+  for(const b of STRIP.bills){if(!b.on)continue;if(b.fl){b.vy-=5.4*dt;const dr=1-Math.min(1,dt*.9);b.vx*=dr;b.vz*=dr;if(b.vy<-1.6)b.vy=-1.6}else b.vy-=9.8*dt;
+    b.m.position.x+=b.vx*dt;b.m.position.y+=b.vy*dt;b.m.position.z+=b.vz*dt;b.m.rotation.x+=b.rs*dt;b.m.rotation.y+=b.rs*.7*dt;
+    const fy=(stOnStage(b.m.position.x,b.m.position.z)?STY:0)+.012;if(b.m.position.y<=fy&&b.vy<0){b.on=false;b.m.position.y=fy+Math.random()*.008;b.m.rotation.set(-Math.PI/2,0,Math.random()*6.28)}}
+  /* danse privée */
+  const pv=STRIP.priv;if(pv){pv.t+=dt;if(S.fight){stripPrivEnd(true);return}
+    for(const[tt,line]of pv.lines)if(pv.t>=tt&&!pv.said[tt]){pv.said[tt]=1;bubble(pv.d.g,line,3.2)}
+    if(pv.t>=pv.dur)stripPrivEnd(false)}}
+{const _rt=roomTick;roomTick=function(dt){_rt(dt);try{for(const b of T3.bubbles.slice()){b.t-=dt;if(b.t<=0||!b.g.parent)killBubble(b)}stripTick(dt);if(IR)for(const L of IR.lt)if(L.k==='strip')L.l.intensity=L.i*(.8+.2*Math.sin(T3.time*1.7+L.ph))}catch(e){console.error(e)}}}
+
+function stBill(x,y,z,vx,vy,vz,fl){if(!T3.world)return;const tex=cvTex('stbill',64,32,(c,w,h)=>{c.fillStyle='#5fae5a';c.fillRect(0,0,w,h);c.fillStyle='#3f8a3e';c.fillRect(3,3,w-6,h-6);c.fillStyle='#8fd88a';c.beginPath();c.arc(w/2,h/2,9,0,7);c.fill();c.fillStyle='#2a5a2a';c.font='bold 14px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('$',w/2,h/2+1)});
+  const m=new THREE.Mesh(sgeo('stbillg',()=>new THREE.PlaneGeometry(.26,.12)),sharedMat('stbillm',()=>new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,color:0xd8d8d8})));
+  m.position.set(x,y,z);m.rotation.set(Math.random()*6,Math.random()*6,0);T3.world.add(m);STRIP.bills.push({m,vx,vy,vz,rs:grr(-9,9),on:true,fl:!!fl});
+  if(STRIP.bills.length>150){const o=STRIP.bills.shift();if(o.m.parent)o.m.parent.remove(o.m)}}
+function stThrow(d){const p=T3.player.position;const x=p.x,y=1.45,z=p.z;const T=.75,g=9.8;stBill(x,y,z,(d.x-x)/T,(STY+.3-y)/T+.5*g*T,(d.z-z)/T,false)}
+
+/* ---------- actions ---------- */
+function stripTipAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);const d=stNearest();if(!e||!d||p.eddies<e.tip)return;p.eddies-=e.tip;pass(3);p.hum=Math.min(100,p.hum+1);
+  stComeTip(d,0);setTimeout(()=>{try{if(STRIP.D.includes(d))stThrow(d)}catch(err){}},700);
+  log(pick([`Tu glisses un billet de ${e.tip} $ à ${d.name}. Elle vient le chercher au bord de la scène avec un clin d'œil.`,`${d.name} s'approche, tu lui tends un billet de ${e.tip} $. Sourire ravageur en retour.`,`Un billet de ${e.tip} $ pour ${d.name}. Elle t'envoie un baiser du bout des doigts.`]),'good')}
+function stripRainAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||p.eddies<e.rain)return;p.eddies-=e.rain;pass(5);p.hum=Math.min(100,p.hum+4);
+  const pl=T3.player.position;const tg=stEdge(pl.x,pl.z);STRIP.rain={n:Math.round(e.rain/2.5),t:0,tx:tg.x,tz:tg.z};
+  STRIP.D.filter(d=>d.mode!=='priv').forEach((d,k)=>{d.rain=1;stComeTip(d,(k-1)*1.1)});
+  let n=0;for(const c of T3.chars.values()){if(n>=1)break;if(c.g&&Math.random()<.7){bubble(c.g,pick(ST_CROWD),2.4);n++}}
+  log(`Tu fais pleuvoir ${e.rain} $ en billets sur la scène. Toute la salle se retourne, les danseuses accourent.`,'good')}
+function stripPrivAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||STRIP.priv||p.eddies<e.priv)return;const d=stNearest();if(!d)return;p.eddies-=e.priv;pass(20);
+  const pl=T3.player.position;STRIP.priv={d,t:0,dur:24,sx:10.22,sz:-5.7,said:{},lines:[[2,`Installe-toi. Les mains sur les genoux, hein.`],[10,pick([`Tu as l'air tendu… détends-toi.`,`Alors, on passe une bonne soirée ?`,`Ça te plaît ?`])],[20,`C'était un plaisir. Reviens me voir, d'accord ?`]]};
+  d.mode='priv';d.path=null;d.x=8.85;d.z=-5.7;d.y=0;d.yaw=Math.PI/2;
+  pl.set(10.22,0,-5.7);faceTo(T3.player,-1,0);
+  log(`${d.name} te prend par la main et t'emmène derrière le rideau du salon VIP. Danse privée : ${e.priv} $.`,'good')}
+function stripPrivEnd(cut){const pv=STRIP.priv;if(!pv)return;STRIP.priv=null;const d=pv.d;const p=P();
+  if(STRIP.D.includes(d)){d.mode='pole';d.y=STY;d.x=d.pole.x+.38;d.z=d.pole.z;d.cur=null;d.st=0}
+  if(T3.player&&!T3.world3){T3.player.position.set(5.2,0,-2.6);faceTo(T3.player,-1,-1)}
+  if(!cut){p.hum=Math.min(100,p.hum+6);p.fat=Math.max(0,(p.fat||0)-4);log(`La chanson se termine. ${d.name} t'embrasse sur la joue et retourne vers la scène. Tu ressors du salon VIP le sourire aux lèvres.`,'good')}
+  else log(`La danse privée est interrompue.`,'dim')}
+function stripChampAct(){const p=P();const L=loc(p.loc);const e=stripDef(L);if(!e||p.eddies<e.champ)return;p.eddies-=e.champ;pass(25);p.hum=Math.min(100,p.hum+3);p.fat=Math.max(0,(p.fat||0)-3);
+  const d=stNearest();log(e.tier?`Un serveur en gants blancs apporte un seau de champagne millésimé. ${d?d.name+' lève sa coupe vers toi depuis la scène.':''}`:`Une bouteille de mousseux tiède arrive avec deux flûtes en plastique. C'est l'intention qui compte.`,'good')}
+{const _bc=buildChoices;buildChoices=function(){const out=_bc.apply(this,arguments);try{const p=P();const L=S&&loc(p.loc);const e=stripDef(L);
+    if(e&&!S.fight&&!S.enc&&!L.closed&&isOpen(L)&&T3.world&&!T3.world3){
+      if(STRIP.priv)addC(out,'Club',`Danse privée en cours avec ${STRIP.priv.d.name}…`,()=>{},{lk:true,why:`patience`});
+      else if(STRIP.D.length){const d=stNearest();
+        addC(out,'Club',`Glisser un billet à ${d?d.name:'une danseuse'} (${e.tip} $)`,stripTipAct,{lk:p.eddies<e.tip||!d,why:`${e.tip} $`});
+        addC(out,'Club',`Faire pleuvoir les billets (${e.rain} $)`,stripRainAct,{lk:p.eddies<e.rain,why:`${e.rain} $`});
+        addC(out,'Club',`Danse privée avec ${d?d.name:'une danseuse'} au salon VIP (${e.priv} $)`,stripPrivAct,{lk:p.eddies<e.priv||!d,why:`${e.priv} $`});
+        addC(out,'Club',`Commander une bouteille de champagne (${e.champ} $)`,stripChampAct,{lk:p.eddies<e.champ,why:`${e.champ} $`})}}}catch(err){console.error(err)}
+  return out}}
+/* les clients ne s'installent pas dans le salon VIP */
+{const _fs=freeSpot;freeSpot=function(){let r=_fs.apply(this,arguments);if(!IR||!/^strip/.test(IR.t)||T3.world3)return r;for(let i=0;i<8&&r&&r.x>5.9&&r.z<-3.3;i++)r=_fs.apply(this,arguments);if(r&&r.x>5.9&&r.z<-3.3)r={x:4.8,z:-1.6};return r}}
+/* pendant la danse privée : assis sur la banquette, on ne bouge pas */
+{const _ac=animChar;animChar=function(g,moving,speed,mode){if(STRIP.priv&&T3.player&&g===T3.player){moving=false;mode='sit'}return _ac.call(this,g,moving,speed,mode)}}
+/* caméra du salon VIP pendant la danse privée */
+{const _rr=REN3.render;REN3.render=function(sc,cam){const pv=STRIP.priv;if(pv&&sc===SC3&&cam===CAM3&&!T3.world3&&T3.view!=='top'){const t=pv.t;cam.position.set(9.2+Math.sin(t*.2)*.5,3.1,-2.3);cam.lookAt(9.5,1.3,-5.7)}
+  if(STRIP.vip&&sc===SC3){const v=!(pv&&!T3.world3);for(const o of STRIP.vip)if(o.visible!==v)o.visible=v}return _rr.apply(this,arguments)}}
+{const _lp=loop3;loop3=function(){const pv=STRIP.priv;if(pv&&T3.player&&!T3.world3)T3.player.position.set(pv.sx,0,pv.sz);_lp();const pv2=STRIP.priv;if(pv2&&T3.player&&!T3.world3){T3.player.position.set(pv2.sx,0,pv2.sz);faceTo(T3.player,-1,0)}}}
+
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
