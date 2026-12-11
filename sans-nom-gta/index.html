@@ -13686,6 +13686,11 @@ const DT_HER=[`Oh oui… continue comme ça !`,`Pas si vite, cow-boy !`,`Attenti
 const DT_TOP=[`OUI ! OUI ! OUIII !`,`Le lustre ! LE LUSTRE !`,`Mon Dieu… t'es le roi du café !`,`Je vois des étoiles !`];
 const DT_MISS=[`Aïe ! Mon genou !`,`Crampe ! CRAMPE !`,`C'était quoi ce bruit ?! … Le lit. C'était le lit.`,`Euh… c'est normal que ça fasse « crac » ?`,`Désolé ! Ça m'arrive jamais… enfin, presque.`,`Tu t'es endormi ou quoi ?`,`Ma tête ! La tête de lit !`];
 const DT_NEI=[`Y'en a qui bossent demain !`,`On peut baisser le volume, là-haut ?!`,`Chéri… pourquoi on fait plus ça, nous ?`,`Seigneur Jésus…`,`Je filme pour TikTok !`,`Respect, mon gars.`,`J'appelle le syndic !`,`Les cadres tombent du mur !`];
+/* version « Contenu adulte » : plus salée */
+const DT_X={her:[`Oh putain… oui, comme ça !`,`T'arrête pas, t'arrête pas, T'ARRÊTE PAS !`,`Mais t'as fait quoi, toi ? Des stages ?`,`Les voisins vont connaître ton prénom ce soir !`,`Plus vite ! … Non, moins vite ! … Fais comme tu le sens !`,`Oh mon Dieu, oh mon Dieu, OH MON DIEU !`,`Je vais plus pouvoir danser demain…`,`T'as clairement pas bu que du café, toi !`,`Wouah… une vraie bête !`,`Ah ouais… t'étais pas monté pour discuter.`],
+  top:[`OUI ! OUIII ! PUTAIN, OUI !`,`Le lustre ! On s'en fout du lustre !`,`Je vois Dieu ! Il est tout rose !`,`Appelle les pompiers, je brûle !`],
+  miss:[`Aïe ! Ça, c'était mon coude.`,`Mais t'es nul ou quoi ?!`,`Pardon, ça m'arrive jamais… enfin, souvent.`,`Tu t'es endormi dessus ?!`,`Merde, la tête de lit !`,`C'est tout ? … Ah non, ça repart.`,`Crampe ! CRAMPE ! Bordel !`],
+  nei:[`Y'en a qui bossent demain, bande de lapins !`,`Chéri… pourquoi tu me fais plus ça, toi ?`,`Mon plafond se fissure !`,`Ils vont passer à travers le plancher !`,`Respect, mon gars. Respect.`,`Prenez une chambre ! … Ah, c'est déjà une chambre.`,`Je filme pour TikTok !`,`Mamie, ferme la fenêtre !`]};
 function dtSnd(k){if(typeof SND==='undefined'||!SND.on||!SND.ac)return;try{const ac=SND.ac,t=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
   if(k==='boing'){const o=ac.createOscillator();o.type='triangle';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(150,t+.22);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);o.start(t);o.stop(t+.26)}
   else{const b=ac.createBuffer(1,ac.sampleRate*.18|0,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=ac.createBufferSource();s.buffer=b;g.gain.value=.35;s.connect(g);s.start(t)}}catch(e){}}
@@ -13693,14 +13698,14 @@ function dtHC(D,done){const o=dtOverlay();o.innerHTML='';o.style.opacity=1;o.sty
   const box=document.createElement('div');box.style.cssText='position:absolute;inset:0;font-style:normal';o.appendChild(box);
   const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none';box.appendChild(cv);
   const sk=document.createElement('button');sk.textContent='Passer ⏭';sk.style.cssText='position:absolute;top:10px;right:10px;z-index:2;background:rgba(0,0,0,.6);color:#f2e6d8;border:1px solid #f2e6d855;border-radius:10px;font:600 13px Inter,sans-serif;padding:7px 12px;cursor:pointer';box.appendChild(sk);
-  const x=cv.getContext('2d');const pz0=GT.pause;GT.pause=true;
+  const x=cv.getContext('2d');const pz0=GT.pause;GT.pause=true;const AD=OPTS.adult===true;const LH=AD?DT_X.her:DT_HER,LT=AD?DT_X.top:DT_TOP,LM=AD?DT_X.miss:DT_MISS,LN=AD?DT_X.nei:DT_NEI;
   const T=24,TRAV=1.7,G={t:-2.2,amb:20,hits:0,tot:0,combo:0,hearts:[],next:0,bub:[],herCd:0,neiCd:2,shake:0,lit:0,end:null,pulse:0,crac:0,pig:null,miss:0};
   const r=tRand(D.name.length*7+dayN(),5,9);const win=[];for(let k=0;k<20;k++)win.push(k);for(let k=win.length-1;k>0;k--){const j=Math.floor(r()*(k+1));[win[k],win[j]]=[win[j],win[k]]}
   const HERW=7;DATE.hc=G;const order=win.filter(k=>k!==HERW);
   const say=(who,txt,dur)=>{G.bub=G.bub.filter(b=>b.who!==who);G.bub.push({who,txt,t:dur||2.2})};
   const judge=()=>{if(G.end||G.t<0)return;let best=null,bd=1;for(const h of G.hearts){if(h.j)continue;const d=Math.abs(G.t-h.at);if(d<bd){bd=d;best=h}}
     if(best&&bd<.17){best.j=bd<.07?2:1;G.hits++;G.combo++;G.amb=Math.min(100,G.amb+(bd<.07?8:5));G.pulse=1;dtSnd('boing');best.fx=1;
-      if(G.herCd<=0&&(G.combo%3===0||R()<.25)){say('her',G.amb>85?pick(DT_TOP):pick(DT_HER),2.2);G.herCd=1.7}}
+      if(G.herCd<=0&&(G.combo%3===0||R()<.25)){say('her',G.amb>85?pick(LT):pick(LH),2.2);G.herCd=1.7}}
     else{G.amb=Math.max(0,G.amb-3);G.combo=0}};
   const onKey=e=>{if(e.code==='Space'||e.code==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();judge()}else if(e.code==='Escape'){e.preventDefault();e.stopPropagation();finish(true)}else e.stopPropagation()};
   const onPt=e=>{e.preventDefault();judge()};
@@ -13718,9 +13723,9 @@ function dtHC(D,done){const o=dtOverlay();o.innerHTML='';o.style.opacity=1;o.sty
     if(!G.end){G.t+=dt;G.herCd-=dt;G.neiCd-=dt;
       /* cœurs : le tempo accélère */
       if(G.t>-TRAV&&G.t<T-.3){while(G.next<G.t+TRAV){const bpm=74+56*Math.max(0,G.next)/T;G.hearts.push({at:G.next,j:0,fx:0});G.tot++;G.next+=60/bpm*(G.next>T*.55&&R()<.18?.5:1)}}
-      for(const h of G.hearts)if(!h.j&&G.t>h.at+.17){h.j=-1;G.miss++;G.combo=0;G.amb=Math.max(0,G.amb-9);G.crac=1;dtSnd('crac');if(G.herCd<=0||R()<.5){say('her',pick(DT_MISS),2.3);G.herCd=1.6}}
+      for(const h of G.hearts)if(!h.j&&G.t>h.at+.17){h.j=-1;G.miss++;G.combo=0;G.amb=Math.max(0,G.amb-9);G.crac=1;dtSnd('crac');if(G.herCd<=0||R()<.5){say('her',pick(LM),2.3);G.herCd=1.6}}
       G.hearts=G.hearts.filter(h=>G.t<h.at+.6);
-      const want=Math.min(order.length,Math.floor(G.amb/100*13)+Math.min(4,G.miss>>1));if(want>G.lit){G.lit=want;if(G.neiCd<=0){say('n'+order[G.lit-1],pick(DT_NEI),2.4);G.neiCd=2.6}}
+      const want=Math.min(order.length,Math.floor(G.amb/100*13)+Math.min(4,G.miss>>1));if(want>G.lit){G.lit=want;if(G.neiCd<=0){say('n'+order[G.lit-1],pick(LN),2.4);G.neiCd=2.6}}
       if(G.t>=T){const acc=G.tot?G.hits/G.tot*100:60;const sc=Math.round(acc*.55+G.amb*.45);G.end={t:0,sc};if(sc>=80){G.pig={y:0,v:0};say('her',`… Wow.`,3)}else if(sc<35){G.crac=2;dtSnd('crac');say('her',`… Mon lit !`,3)}}}
     else{G.end.t+=dt;if(G.end.t>3.6){finish(false);return}}
     for(const b of G.bub)b.t-=dt;G.bub=G.bub.filter(b=>b.t>0);G.pulse=Math.max(0,G.pulse-dt*4);G.crac=Math.max(0,G.crac-dt*2.5);
@@ -13817,7 +13822,7 @@ function dtHer(W,D,wake){const Lq=S.locs.date_apt||{};const q=Object.assign({},D
   const B=DATE.bed||DT_BED;g.position.set(B.x+.35-hp.x,B.top+.17-hip.y,B.z0+.55-hp.z);
   const ad=OPTS.adult===true;const col=D.col||D.q.jacket||'#c0204a';const bust=stBust(I,D.bs||1,ad?[q.skin,col]:col,ad?[true,false]:false,ad?[col,null]:null);
   DATE.her={g,I,bust,t:0};
-  if(wake){const sc=Lq.score==null?60:Lq.score;const lines=[[1.4,sc>=80?`Wow… Juste wow. Je vais boiter toute la journée.`:Lq.broken?`Tu me dois un lit, tu sais.`:`Bonjour toi… Bien dormi ?`],[6,pick([`Le café ? Euh… on le boira une autre fois.`,`Ne dis rien aux filles du club, hein.`,`Tu ronfles, tu sais ?`,`T'as pas l'air pressé de partir, toi.`])],[10.5,`Reviens quand tu veux.`]];
+  if(wake){const sc=Lq.score==null?60:Lq.score;const lines=[[1.4,sc>=80?(OPTS.adult===true?`Wow… J'ai plus de jambes. Littéralement.`:`Wow… Juste wow. Je vais boiter toute la journée.`):Lq.broken?(OPTS.adult===true?`Tu me dois un lit. Et des excuses aux voisins.`:`Tu me dois un lit, tu sais.`):`Bonjour toi… Bien dormi ?`],[6,pick([`Le café ? Euh… on le boira une autre fois.`,`Ne dis rien aux filles du club, hein.`,`Tu ronfles, tu sais ?`,`T'as pas l'air pressé de partir, toi.`])],[10.5,`Reviens quand tu veux.`]];
     DATE.lock={sx:B.x+B.w/2+.12,sz:B.z0+2.3,y:Lq.broken?-.33:0,fx:1,fz:0,t:0,dur:14,lines,said:{},cx:-1.45,cy:2.9,cz:-1.3,lx:B.x+.35,ly:.8,lz:B.z0+.95}}}
 /* bulle au-dessus de sa tête (elle est allongée : l'ancre par défaut serait au plafond) */
 function dtSay(line,dur){const h=DATE.her;if(!h)return;bubble(h.g,line,dur);const b=T3.bubbles.find(x=>x.g===h.g);if(b&&b.s){const v=new THREE.Vector3();h.I.bones[P3I.head].getWorldPosition(v);v.y+=.75;v.x+=.2;h.g.worldToLocal(v);b.s.position.copy(v)}}
