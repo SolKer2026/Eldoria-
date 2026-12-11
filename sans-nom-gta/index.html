@@ -13471,15 +13471,15 @@ function stripFree(){STRIP.vip=null;for(const d of STRIP.D){try{p3Free(d.I)}catc
 {const _dw=disposeWorld;disposeWorld=function(){try{stripFree()}catch(e){}return _dw.apply(this,arguments)}}
 
 /* poitrine séparée du modèle : taille propre à chaque danseuse et rebond à ressort */
-function stBust(I,bs,col,nu){const sp=I.bones[P3I.spine];const geo=sgeo('stbustT',()=>{/* goutte : haut aminci qui rejoint le torse, bas plein */const g=new THREE.SphereGeometry(.055,9,8);const p=g.attributes.position;
+function stBust(I,bs,col,nu){const sp=I.bones[P3I.spine];const geo=sgeo('stbustT2',()=>{/* goutte : haut aminci qui rejoint le torse, bas plein et bien arrondi */const g=new THREE.SphereGeometry(.055,14,12);const p=g.attributes.position;
     for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const t=y/.055;
-      if(t>0){x*=1-.28*t*t;if(z>0)z*=1-.62*t;y*=1.32}else{if(z>0)z*=1.1-.08*t*t;y*=.9;x*=1.03}p.setXYZ(i,x,y+.004,z)}
+      if(t>0){x*=1-.28*t*t;if(z>0)z*=1-.62*t;y*=1.32}else{if(z>0)z*=1.12-.1*t*t;y*=1.02;x*=1.05}p.setXYZ(i,x,y+.004,z)}
     g.computeVertexNormals();return g});
-  const mat=sharedMat('stbustm2'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3,flatShading:true}));const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
+  const mat=sharedMat('stbustm3'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3}));const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
   return[1,-1].map(sx=>{const m=new THREE.Mesh(geo,mat);m.scale.set(bs,bs*.84,bs*.74);const base=new THREE.Vector3(sx*(.06+(bs-1)*.022),.3-(bs-1)*.025,.075+(bs-1)*.03);m.position.copy(base);
     const o=new THREE.Mesh(geo,om);o.scale.setScalar(1.14);m.add(o);sp.add(m);
-    if(nu){const ac=p3Mix(col,'#6a2a24',.5);const a=new THREE.Mesh(sgeo('stareo',()=>{const g=new THREE.CircleGeometry(.017,10);return g}),sharedMat('stareom'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(ac).getHex(),gradientMap:GM3})));a.position.set(sx*.004,-.003,.0603);a.rotation.x=.08;m.add(a);
-      const t=new THREE.Mesh(sgeo('stnip',()=>new THREE.IcosahedronGeometry(.0065,0)),sharedMat('stnipm'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(p3Mix(ac,'#3a1410',.25)).getHex(),gradientMap:GM3})));t.position.set(sx*.004,-.003,.0633);m.add(t)}return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
+    if(nu){const ac=p3Mix(col,'#6a2a24',.5);const a=new THREE.Mesh(sgeo('stareo',()=>{const g=new THREE.CircleGeometry(.017,10);return g}),sharedMat('stareom'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(ac).getHex(),gradientMap:GM3})));a.position.set(sx*.004,-.004,.0612);a.rotation.x=.08;m.add(a);
+      const t=new THREE.Mesh(sgeo('stnip',()=>new THREE.IcosahedronGeometry(.0065,0)),sharedMat('stnipm'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(p3Mix(ac,'#3a1410',.25)).getHex(),gradientMap:GM3})));t.position.set(sx*.004,-.004,.0643);m.add(t)}return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
 const _bW=new THREE.Vector3(),_bD=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bS=new THREE.Vector3();
 function stBustTick(d,dt){if(!d.bust)return;d.g.updateMatrixWorld(true);
   for(const b of d.bust){_bW.copy(b.base);b.sp.localToWorld(_bW);if(!b.X){b.X=_bW.clone();continue}
