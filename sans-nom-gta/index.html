@@ -13464,17 +13464,19 @@ function stripDancers(L,W,e){if(!isOpen(L)||L.closed)return;const r=tRand(stripN
   [{x:-2.2,z:-5},{x:0,z:1.3},{x:2.2,z:-5}].forEach((pl,k)=>{let ni=Math.floor(r()*N);while(used.has(ni))ni=(ni+1)%N;used.add(ni);
     const top=rp(pal.top);let bot=rp(pal.bot);if(bot===top)bot='#1a1a1a';
     const bra=k!==1||r()<.5;const tl=bra&&OPTS.adult===true;const q={fem:true,nobust:true,crop:!bra,bra:bra&&!tl,topless:tl,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
-    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);const bust=stBust(I,.8+r()*.95,tl?q.skin:top);
+    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);const bust=stBust(I,.8+r()*.95,tl?q.skin:top,tl);
     const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20,bust};
     g.position.set(d.x,d.y,d.z);STRIP.D.push(d)})}
 function stripFree(){STRIP.vip=null;for(const d of STRIP.D){try{p3Free(d.I)}catch(e){}if(d.g.parent)d.g.parent.remove(d.g)}STRIP.D=[];STRIP.bills=[];STRIP.rain=null;STRIP.priv=null}
 {const _dw=disposeWorld;disposeWorld=function(){try{stripFree()}catch(e){}return _dw.apply(this,arguments)}}
 
 /* poitrine séparée du modèle : taille propre à chaque danseuse et rebond à ressort */
-function stBust(I,bs,col){const sp=I.bones[P3I.spine];const geo=sgeo('stbust',()=>new THREE.IcosahedronGeometry(.055,1));
+function stBust(I,bs,col,nu){const sp=I.bones[P3I.spine];const geo=sgeo('stbust',()=>new THREE.IcosahedronGeometry(.055,1));
   const mat=sharedMat('stbustm'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3}));const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
   return[1,-1].map(sx=>{const m=new THREE.Mesh(geo,mat);m.scale.set(bs,bs*.84,bs*.74);const base=new THREE.Vector3(sx*(.06+(bs-1)*.022),.3-(bs-1)*.025,.075+(bs-1)*.03);m.position.copy(base);
-    const o=new THREE.Mesh(geo,om);o.scale.setScalar(1.14);m.add(o);sp.add(m);return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
+    const o=new THREE.Mesh(geo,om);o.scale.setScalar(1.14);m.add(o);sp.add(m);
+    if(nu){const ac=p3Mix(col,'#6a2a24',.5);const a=new THREE.Mesh(sgeo('stareo',()=>{const g=new THREE.CircleGeometry(.017,10);return g}),sharedMat('stareom'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(ac).getHex(),gradientMap:GM3})));a.position.set(sx*.004,-.004,.0552);m.add(a);
+      const t=new THREE.Mesh(sgeo('stnip',()=>new THREE.IcosahedronGeometry(.0065,0)),sharedMat('stnipm'+ac,()=>new THREE.MeshToonMaterial({color:new THREE.Color(p3Mix(ac,'#3a1410',.25)).getHex(),gradientMap:GM3})));t.position.set(sx*.004,-.004,.058);m.add(t)}return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
 const _bW=new THREE.Vector3(),_bD=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bS=new THREE.Vector3();
 function stBustTick(d,dt){if(!d.bust)return;d.g.updateMatrixWorld(true);
   for(const b of d.bust){_bW.copy(b.base);b.sp.localToWorld(_bW);if(!b.X){b.X=_bW.clone();continue}
