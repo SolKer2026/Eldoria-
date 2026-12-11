@@ -12201,7 +12201,7 @@ function p3Merge(parts,withOut){const P=[],N=[],C=[],S=[],OP=[],OS=[];const v=ne
   return{geo:mk(P,S,N,C),ogeo:withOut&&OP.length?mk(OP,OS):null,tris:P.length/9}}
 
 /* ---------- construction du modèle à partir de la palette ---------- */
-function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0,q.crop?1:0,q.heels?1:0,q.bra?1:0,q.topless?1:0].join('|')}
+function p3Key(q){return[q.skin,q.hair,q.hs,q.beard,q.jacket,q.shirt,q.pants,q.shoes,q.top,q.sleeve,q.coat?1:0,q.hood?1:0,q.pat,q.patc,q.logo,q.badge?1:0,q.legs,q.cap,q.hat,q.band,q.glasses,q.mask,q.visor,q.bala,q.tattoo,q.fem?1:0,q.crop?1:0,q.heels?1:0,q.bra?1:0,q.topless?1:0,q.nobust?1:0].join('|')}
 function p3Build(q){
   const B=[];const root=new THREE.Object3D();for(const[,p,x,y,z]of P3B){const o=new THREE.Object3D();o.position.set(x,y,z);o.userData.bi=B.length;(p<0?root:B[p]).add(o);B.push(o)}
   const parts=[];
@@ -12239,7 +12239,7 @@ function p3Build(q){
       add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),SK,0,.46,0,{out:false})}
     else{const jg=new THREE.CylinderGeometry(rt+.012,rb+.01,h+.02,10,4);jg.translate(0,(h+.02)/2-.012,0);jg.scale(1,1,.6);add(spine,jg,tpat(JK,h));
       add(spine,new THREE.CylinderGeometry(.07,.085,.04,8),p3Mix(JK,'#000000',.15),0,.46,0,{out:false})}
-    if(fem&&!q.coat){for(const s of[1,-1])add(spine,new THREE.IcosahedronGeometry(.055,0),q.topless?SK:open?SH:JK,s*.06,.3,.075,{s:[1,.8,.7],out:false})}
+    if(fem&&!q.coat&&!q.nobust){for(const s of[1,-1])add(spine,new THREE.IcosahedronGeometry(.055,0),q.topless?SK:open?SH:JK,s*.06,.3,.075,{s:[1,.8,.7],out:false})}
     if(q.badge)add(spine,box(.035,.04,.012),'#f2c94c',.075,.32,.112,{out:false});
     if(q.hood){const tg=new THREE.TorusGeometry(.12,.045,5,9,Math.PI*1.3);add(spine,tg,JK,0,.45,-.03,{r:[Math.PI/2,0,Math.PI*1.15+Math.PI/2],ro:'XYZ'});const hg=new THREE.IcosahedronGeometry(.13,1);add(spine,hg,p3Mix(JK,'#000000',.08),0,.385,-.135,{s:[1.05,.85,.5]});add(spine,new THREE.IcosahedronGeometry(.09,1),p3Mix(JK,'#000000',.4),0,.43,-.115,{s:[1,.6,.35],out:false});if(q.top==='closed')for(const s2 of[1,-1])add(spine,box(.012,.11,.012),'#ecece6',s2*.035,.39,.117,{out:false})}
     if(q.coat){const cg=new THREE.CylinderGeometry(rb+.04,rb+.13,.52,10,1,true,.32,Math.PI*2-.64);cg.translate(0,-.26,0);cg.scale(1,1,.72);add(hips,cg,JK,0,.05,0)}}
@@ -13463,13 +13463,27 @@ function stripDancers(L,W,e){if(!isOpen(L)||L.closed)return;const r=tRand(stripN
   const rp=a=>a[Math.floor(r()*a.length)];
   [{x:-2.2,z:-5},{x:0,z:1.3},{x:2.2,z:-5}].forEach((pl,k)=>{let ni=Math.floor(r()*N);while(used.has(ni))ni=(ni+1)%N;used.add(ni);
     const top=rp(pal.top);let bot=rp(pal.bot);if(bot===top)bot='#1a1a1a';
-    const bra=k!==1||r()<.5;const tl=bra&&OPTS.adult===true;const q={fem:true,crop:!bra,bra:bra&&!tl,topless:tl,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
-    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);
-    const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20};
+    const bra=k!==1||r()<.5;const tl=bra&&OPTS.adult===true;const q={fem:true,nobust:true,crop:!bra,bra:bra&&!tl,topless:tl,heels:true,top:'closed',sleeve:'none',legs:'short',skin:rp(STRIP.skin),hair:rp(STRIP.hair),hs:rp(STRIP.hs),jacket:top,shirt:top,pants:bot,shoes:rp(pal.sh)};
+    const I=p3Make(q);I.hold.scale.setScalar(P3.MS);const g=new THREE.Group();g.add(I.hold);W.add(g);const bust=stBust(I,.8+r()*.95,tl?q.skin:top);
+    const d={g,I,name:STRIP.names[ni],pole:pl,k,mode:'pole',si:(k*2)%STSEQ.length,st:r()*3,a:0,yaw:0,ph:0,cur:null,x:pl.x+.38,z:pl.z,y:STY,path:null,tt:0,seed:r()*20,bust};
     g.position.set(d.x,d.y,d.z);STRIP.D.push(d)})}
 function stripFree(){STRIP.vip=null;for(const d of STRIP.D){try{p3Free(d.I)}catch(e){}if(d.g.parent)d.g.parent.remove(d.g)}STRIP.D=[];STRIP.bills=[];STRIP.rain=null;STRIP.priv=null}
 {const _dw=disposeWorld;disposeWorld=function(){try{stripFree()}catch(e){}return _dw.apply(this,arguments)}}
 
+/* poitrine séparée du modèle : taille propre à chaque danseuse et rebond à ressort */
+function stBust(I,bs,col){const sp=I.bones[P3I.spine];const geo=sgeo('stbust',()=>new THREE.IcosahedronGeometry(.055,1));
+  const mat=sharedMat('stbustm'+col,()=>new THREE.MeshToonMaterial({color:new THREE.Color(col).getHex(),gradientMap:GM3}));const om=sharedMat('stbusto',()=>new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide}));
+  return[1,-1].map(sx=>{const m=new THREE.Mesh(geo,mat);m.scale.set(bs,bs*.84,bs*.74);const base=new THREE.Vector3(sx*(.06+(bs-1)*.022),.3-(bs-1)*.025,.075+(bs-1)*.03);m.position.copy(base);
+    const o=new THREE.Mesh(geo,om);o.scale.setScalar(1.14);m.add(o);sp.add(m);return{m,sp,base,bs,X:null,V:new THREE.Vector3(),sx}})}
+const _bW=new THREE.Vector3(),_bD=new THREE.Vector3(),_bQ=new THREE.Quaternion(),_bS=new THREE.Vector3();
+function stBustTick(d,dt){if(!d.bust)return;d.g.updateMatrixWorld(true);
+  for(const b of d.bust){_bW.copy(b.base);b.sp.localToWorld(_bW);if(!b.X){b.X=_bW.clone();continue}
+    const k=150/b.bs,c=4.2;const n=Math.max(1,Math.ceil(dt/.01)),h=dt/n;
+    for(let i=0;i<n;i++){b.V.x+=((_bW.x-b.X.x)*k-b.V.x*c)*h;b.V.y+=((_bW.y-b.X.y)*k-b.V.y*c)*h;b.V.z+=((_bW.z-b.X.z)*k-b.V.z*c)*h;b.X.addScaledVector(b.V,h)}
+    _bD.subVectors(b.X,_bW);const mx=.105*b.bs;if(_bD.length()>mx){_bD.setLength(mx);b.X.copy(_bW).add(_bD)}
+    b.sp.getWorldQuaternion(_bQ).invert();_bD.applyQuaternion(_bQ);b.sp.getWorldScale(_bS);_bD.divideScalar(_bS.x||1);
+    b.m.position.copy(b.base).add(_bD);const sq=1-Math.max(-.12,Math.min(.12,_bD.y*2.2));b.m.scale.set(b.bs/Math.sqrt(sq),b.bs*.84*sq,b.bs*.74/Math.sqrt(sq))}}
+function stJiggle(d,v){if(d&&d.bust)for(const b of d.bust){b.V.y+=v*(.8+Math.random()*.4);b.V.x+=b.sx*v*.3*(Math.random()-.5)}}
 /* poses (mêmes axes que les persos 3D : bras levé = shRx négatif, cuisse en avant = thLx négatif) */
 const STSEQ=[['sway',7],['spin',5.5],['slide',6],['sway',5],['spin',4.5],['slide',5]];
 function stZ(){const o={};for(const k of P3K)o[k]=0;return o}
@@ -13495,7 +13509,7 @@ const STPOSE={
     o.shLx=s*.12;o.shLz=.55;o.elL=-1.55;o.shRx=-s*.35;o.shRz=-.14;o.elR=-.4;return stStand(o)},
   tip(t){const o=stZ();o.thLx=o.thRx=-1.0;o.knL=o.knR=1.9;o.thLz=.12;o.thRz=-.12;stFlat(o);o.spRx=.32;o.hdRx=-.3;
     if(t<1.3){o.shRx=-1.35;o.shRz=-.1;o.elR=-2.35}else{const u=Math.min(1,(t-1.3)/.35);o.shRx=-1.35-.4*u;o.shRz=-.1-.2*u;o.elR=-2.35+2.15*u}
-    o.shLx=-.55;o.shLz=.2;o.elL=-.7;return stStand(o)},
+    o.shLx=-.55;o.shLz=.2;o.elL=-.7;if(t>1.6&&t<2.7){o.spRy=Math.sin(t*16)*.16;o.hipsRz=Math.sin(t*16+1)*.05}return stStand(o)},
   priv(t){const o=stZ();const s=Math.sin(t*1.6),roll=Math.sin(t*1.1);const dip=(1-Math.cos(t*.8))/2*.6;
     o.hipsRz=s*.16;o.spRz=-s*.2;o.spRx=roll*.16;o.hipsRx=-roll*.08;o.hdRx=-roll*.14;o.hdRz=s*.08;
     o.thLx=o.thRx=-.55*dip;o.knL=o.knR=1.1*dip;o.thLz=.06-o.hipsRz;o.thRz=-.06-o.hipsRz;stFlat(o);
@@ -13525,14 +13539,14 @@ function stripTick(dt){if(!IR||!STRIP.D.length&&!STRIP.bills.length)return;const
     else if(d.mode==='go'){const w=d.path&&d.path[0];if(!w){d.mode=d.next||'pole';d.tt=0;d.st=0;tg=d.cur}
       else{const dx=w.x-d.x,dz=w.z-d.z,dl=Math.hypot(dx,dz);const step=Math.min(dl,2.1*dt);if(dl<.05)d.path.shift();else{d.x+=dx/dl*step;d.z+=dz/dl*step;yawT=Math.atan2(dx,dz)}
         d.ph+=step/(.23*P3.MS);px=d.x;pz=d.z;tg=STPOSE.walk(d.ph)}}
-    else if(d.mode==='tip'){d.tt+=dt;yawT=Math.atan2(pl.x-d.x,pl.z-d.z);tg=STPOSE.tip(d.tt);if(d.tt>1.4&&!d.said){d.said=1;bubble(d.g,pick(d.rain?ST_RAIN:ST_THX),2.6)}
+    else if(d.mode==='tip'){d.tt+=dt;yawT=Math.atan2(pl.x-d.x,pl.z-d.z);tg=STPOSE.tip(d.tt);if(d.tt>1.4&&!d.said){d.said=1;bubble(d.g,pick(d.rain?ST_RAIN:ST_THX),2.6);stJiggle(d,2.2)}
       if(d.tt>3.4){d.said=0;d.rain=0;stHome(d)}}
     else if(d.mode==='priv'){const pv=STRIP.priv;yawT=Math.PI/2+Math.sin(t*.5)*.3;tg=STPOSE.priv(pv?pv.t:t);px=d.x;pz=d.z}
     if(!tg)tg=STPOSE.sway(t);
     if(d.mode!=='go'){d.x+=(px-d.x)*(1-Math.exp(-dt*9));d.z+=(pz-d.z)*(1-Math.exp(-dt*9))}
     d.yaw=p3AngLerp(d.yaw,yawT,1-Math.exp(-dt*(d.mode==='pole'?12:9)));
     if(!d.cur){d.cur={};for(const k of P3K)d.cur[k]=tg[k]}else for(const k of P3K)d.cur[k]+=(tg[k]-d.cur[k])*f;
-    p3Apply(d.I,d.cur);d.g.position.set(d.x,d.y,d.z);d.g.rotation.y=d.yaw}
+    p3Apply(d.I,d.cur);d.g.position.set(d.x,d.y,d.z);d.g.rotation.y=d.yaw;stBustTick(d,dt)}
   /* billets */
   const R_=STRIP.rain;if(R_){R_.t-=dt;while(R_.n>0&&R_.t<=0){R_.n--;R_.t+=.045;const a=Math.random()*6.28;stBill(pl.x+Math.cos(a)*.4,2.3+Math.random()*.4,pl.z+Math.sin(a)*.4,(R_.tx-pl.x)*.35+grr(-1.4,1.4),grr(1.5,3.2),(R_.tz-pl.z)*.35+grr(-1.2,1.2),true)}if(R_.n<=0)STRIP.rain=null}
   for(const b of STRIP.bills){if(!b.on)continue;if(b.fl){b.vy-=5.4*dt;const dr=1-Math.min(1,dt*.9);b.vx*=dr;b.vz*=dr;if(b.vy<-1.6)b.vy=-1.6}else b.vy-=9.8*dt;
