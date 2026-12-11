@@ -6512,8 +6512,8 @@ function trObs(){const O=TR.obs;O.length=0;
   for(const t of T3.tcars)O.push({t,x:t.m.position.x,z:t.m.position.z,half:t.len/2,w:1.75});
   for(const c of GT.pcars||[])O.push({x:c.m.position.x,z:c.m.position.z,half:2.3,w:1.8});
   if(T3.drive&&T3.carMesh){const M=CARM[T3.carMesh.userData.model]||{};O.push({x:T3.carMesh.position.x,z:T3.carMesh.position.z,half:(M.l||4.4)/2,w:1.85,me:true})}
-  else if(T3.player)O.push({x:T3.player.position.x,z:T3.player.position.z,half:.45,w:1.6,me:true});
-  const pl=T3.player.position;for(const a of T3.amb||[]){const g=a.g;if(Math.abs(g.position.x-pl.x)>70||Math.abs(g.position.z-pl.z)>70)continue;O.push({x:g.position.x,z:g.position.z,half:.4,w:1.45,ped:true})}
+  else if(T3.player)O.push({x:T3.player.position.x,z:T3.player.position.z,half:.45,w:1.3,me:true});
+  const pl=T3.player.position;for(const a of T3.amb||[]){const g=a.g;if(Math.abs(g.position.x-pl.x)>70||Math.abs(g.position.z-pl.z)>70)continue;O.push({x:g.position.x,z:g.position.z,half:.4,w:1.3,ped:true})}
   if(T3.bus&&T3.bus.m)O.push({x:T3.bus.m.position.x,z:T3.bus.m.position.z,half:5,w:2})}
 function trGap(t,ghost,ghostPed){const m=t.m;const hx=Math.sin(m.rotation.y),hz=Math.cos(m.rotation.y);const px=m.position.x,pz=m.position.z;let gap=99,who=null;const inBox=t.mode==='path'&&t.path.kind==='turn';
   for(const o of TR.obs){if(o.t===t)continue;if(ghost&&!o.me&&!o.ped)continue;if(ghostPed&&o.ped)continue;
@@ -6548,10 +6548,10 @@ function trCar(t,dt){const u=t.m.userData;if(u.dead)return;
   /* qui est devant ? */
   const ghost=t.wait>14||(t.mode==='path'&&t.wait>3);const G=trGap(t,ghost,t.wait>7);stop=Math.min(stop,G.gap);
   tgt=Math.min(tgt,trStopV(stop,G.who&&G.who.ped?1.6:1.8));
-  let hard=false;if(T3.player&&!T3.drive&&!T3.ride&&!S.fight&&Math.hypot(t.m.position.x-T3.player.position.x,t.m.position.z-T3.player.position.z)<5){tgt=0;hard=true}
+  let hard=false;if(T3.player&&!T3.drive&&!T3.ride&&!S.fight){/* seulement si tu es vraiment devant le capot, pas à côté ni derrière */const pl=T3.player.position,hx=Math.sin(t.m.rotation.y),hz=Math.cos(t.m.rotation.y),rx=pl.x-t.m.position.x,rz=pl.z-t.m.position.z,a=rx*hx+rz*hz,lat=Math.abs(rx*hz-rz*hx);if(a>t.len*.2&&a<t.len/2+1.3+t.v*.25&&lat<1.25){tgt=0;hard=true}}
   if(t.broken>0){t.broken-=dt;tgt=0;u.hazard=true;if(t.broken<=0)u.hazard=false}
   if(u.stun>0)tgt=0;
-  t.v+=clamp(tgt-t.v,-(hard?22:9.5)*dt,2.6*dt);if(tgt<.05&&stop<.6)t.v=0;if(t.v<0)t.v=0;
+  t.v+=clamp(tgt-t.v,-(hard?22:9.5)*dt,(t.acc||2.6)*dt);if(tgt<.05&&stop<.6)t.v=0;if(t.v<0)t.v=0;
   if(t.v<.3)t.wait+=dt;else t.wait=0;
   /* klaxon dans les bouchons */
   if(t.wait>6&&!t.broken&&Math.random()<dt*.12){const pl=T3.player.position;if(Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z)<22){bubble(t.m,pick([`« Tuuut ! »`,`« Ça avance pas ! »`,`« Allez, bouge ! »`,`« On n'a pas toute la journée ! »`]),1.8);t.wait=3}}
@@ -13244,6 +13244,100 @@ function flTick(dt){if(!T3.world3||!T3.player){for(const f of FL.list)if(f.M)f.M
       M.g.position.set(cp.x+dx*k,cp.y+dy*k,cp.z+dz*k);M.g.scale.setScalar(k);M.g.rotation.set(-f.pitch,f.yaw,f.roll,'YXZ')}}
   return _r.apply(this,arguments)}}
 {const _l=loop3;loop3=function(){_l();const n=performance.now();const dt=Math.min(.05,(n-(FL.lt||n))/1000);FL.lt=n;try{if(S&&S.p&&!TITLE&&!GT.pause)flTick(dt)}catch(e){console.error(e)}}}
+/* ===================== TRAFIC VIVANT : CARACTÈRES, DÉPASSEMENTS, RÉACTIONS =====================
+   - Chaque conducteur a un caractère (calme, normal, pressé) : vitesse, accélération, patience, klaxon, réflexes au feu vert.
+   - Un obstacle immobile sur la voie (voiture en panne, voiture abandonnée, toi planté au milieu de la rue…) :
+     on klaxonne, puis on le contourne par l'autre voie quand elle est libre (marche arrière d'abord si on est trop collé).
+   - Une file au feu rouge, elle, ne se double jamais.
+   - Quand le feu passe au vert, les voitures repartent l'une après l'autre, pas toutes en même temps. */
+const TV={P:{calme:{vm:.9,acc:.85,pat:4.5,horn:3.6,react:[.45,1.05]},normal:{vm:1,acc:1,pat:2.4,horn:2.2,react:[.28,.75]},presse:{vm:1.14,acc:1.3,pat:1.2,horn:1,react:[.12,.42]}},
+  g0:trGap,PASS:-LANE*.82,pl:{x:0,z:0,still:0}};
+{const _mk=trMk;trMk=function(){const t=_mk.apply(this,arguments);try{const r=Math.random();t.pers=r<.3?'calme':r<.78?'normal':'presse';const P=TV.P[t.pers];const M=CARM[t.m.userData.model]||{};
+  t.vmax*=P.vm*rnd(.95,1.05);t.acc=2.6*P.acc*clamp((M.acc||10)/10,.8,1.25)*rnd(.9,1.1);t.hz=rnd(330,470)}catch(e){}return t}}
+const tvAlong=(t,x,z)=>t.axis==='z'?z:x;
+/* l'obstacle (ou toute la file derrière lui) peut-il être doublé ? renvoie la distance à dégager, ou 0 */
+function tvBlock(t,G,nx){let o=G.who;if(!o||o.ped)return 0;
+  for(let k=0;k<6&&o;k++){
+    if(o.me){if(T3.drive){if(Math.abs(T3.cspd||0)>.5||TV.pl.still<6)return 0}else if(TV.pl.still<1.2)return 0}
+    else if(o.t){const q=o.t;if(q.mode!=='lane'||q.ot)return 0;
+      if(!q.broken){const qn=trNext(q);if(q.v>.6||q.wait<3||!qn||qn.dE<16)return 0;/* il attend lui-même quelque chose : on remonte la file */
+        const g=TV.g0(q,false,false);if(!g.who||g.gap>9||g.who.ped)return 0;o=g.who;continue}}
+    break}
+  const far=(tvAlong(t,o.x,o.z)-t.p)*t.dir+(o.half||2);if(far<2)return 0;
+  /* l'obstacle ne doit pas être collé au carrefour suivant */
+  if(nx.dE-far<10)return 0;return far}
+/* la voie d'en face est-elle libre sur toute la longueur du dépassement ? */
+function tvClear(t,need){const h=trHead(t.axis,t.dir);const px=t.m.position.x,pz=t.m.position.z;
+  const chk=(x,z,hx,hz,v)=>{const rx=x-px,rz=z-pz;const a=rx*h.x+rz*h.z,lat=Math.abs(rx*h.z-rz*h.x);if(lat<3.2||lat>7.5)return true;const head=hx*h.x+hz*h.z;
+    if(head<-.5)return!(a>-6&&a<need+12+Math.max(v,10)*6.5);/* en face, qui arrive */
+    return!(a>-14&&a<need+6)};/* déjà quelqu'un sur la voie d'en face */
+  for(const o of T3.tcars){if(o===t||o.mode==='parked')continue;if(o.ot){const rx=o.m.position.x-px,rz=o.m.position.z-pz;const a=rx*h.x+rz*h.z;if(a>-15&&a<need+40)return false}const r=o.m.rotation.y;if(!chk(o.m.position.x,o.m.position.z,Math.sin(r),Math.cos(r),o.v))return false}
+  for(const c of GT.pcars||[]){const r=c.m.rotation.y;if(!chk(c.m.position.x,c.m.position.z,Math.sin(r),Math.cos(r),12))return false}
+  if(T3.drive&&T3.carMesh){const r=T3.carMesh.rotation.y;if(!chk(T3.carMesh.position.x,T3.carMesh.position.z,Math.sin(r),Math.cos(r),Math.abs(T3.cspd||0)))return false}
+  else if(T3.player){const p=T3.player.position;const rx=p.x-px,rz=p.z-pz;const a=rx*h.x+rz*h.z,lat=Math.abs(rx*h.z-rz*h.x);if(lat>3&&lat<7.5&&a>-3&&a<need+4)return false}
+  return true}
+/* pendant un dépassement, on ignore l'obstacle qu'on contourne */
+trGap=function(t,ghost,ghostPed){const ot=t.ot;if(!ot||ot.ph==='rev'||ot.ph==='abort'||ot.ab)return TV.g0(t,ghost,ghostPed);const keep=TR.obs;
+  const L=lineV(t.axis,t.g);const side=o=>(t.axis==='z'?(L-o.x):(o.z-L))*t.dir;/* >0 : de notre côté de la route */
+  TR.obs=keep.filter(o=>!(ot.ids.has(o.t||0)||(o.me&&ot.me&&side(o)>.4)||(!o.t&&!o.me&&!o.ped&&side(o)>.8&&(()=>{const a=(tvAlong(t,o.x,o.z)-ot.p0)*t.dir;return a>-3&&a<ot.far+3})())));
+  try{return TV.g0(t,ghost,ghostPed)}finally{TR.obs=keep}};
+/* notre voie est-elle libre à notre hauteur (pour se rabattre) ? */
+function tvLaneFree(t){const L=lineV(t.axis,t.g);const h=trHead(t.axis,t.dir);for(const o of TR.obs){if(o.t===t||o.ped)continue;const side=(t.axis==='z'?(L-o.x):(o.z-L))*t.dir;if(side<.9||side>4.6)continue;
+    const a=(o.x-t.m.position.x)*h.x+(o.z-t.m.position.z)*h.z;if(Math.abs(a)<t.len/2+(o.half||1)+1.2)return false}return true}
+/* une voiture en plein dépassement ne tombe pas en panne */
+{const _tp=trPanne;trPanne=function(){const ots=T3.tcars.filter(t=>t.ot||(t.lo!=null&&t.lo!==LANE));for(const t of ots){t._m=t.mode;t.mode='x'}try{return _tp.apply(this,arguments)}finally{for(const t of ots)t.mode=t._m}}}
+/* placement : décalage latéral + cap qui suit la trajectoire */
+{const _tp=trPlace;trPlace=function(t){_tp(t);if(t.mode==='lane'&&t.lo!=null&&Math.abs(t.lo-LANE)>.004){const q=trPos(t.axis,t.g,t.dir,t.p,t.lo);t.m.position.set(q.x,0,q.z);
+    const ve=Math.max(Math.abs(t.v),2.2),H=trPos(t.axis,t.g,t.dir,t.p+t.dir*1,t.lo+(t.loV||0)/ve);if(!(t.ot&&(t.ot.ph==='rev'||t.ot.ph==='abort')))t.m.rotation.y=Math.atan2(H.x-q.x,H.z-q.z)}}}
+/* klaxon des autres (son synthétique, atténué avec la distance) */
+function tvHorn(t,txt){const pl=T3.player.position;const d=Math.hypot(t.m.position.x-pl.x,t.m.position.z-pl.z);if(d>40)return;
+  try{if(SND.on&&SND.ac){const ac=SND.ac,n=ac.currentTime;const g=ac.createGain();g.connect(ac.destination);const L=t.pers==='presse'?.6:.35;g.gain.setValueAtTime(.07*(1-d/40),n);g.gain.exponentialRampToValueAtTime(.001,n+L);
+    for(const f of[t.hz||400,(t.hz||400)*1.26]){const o=ac.createOscillator();o.type='square';o.frequency.value=f;o.connect(g);o.start(n);o.stop(n+L)}}}catch(e){}
+  if(txt)try{bubble(t.m,txt,1.8)}catch(e){}}
+const TV_YELL={me:[`« Dégage de la route ! »`,`« Tu te crois où, là ? »`,`« Bouge de là ! »`,`« C'est une route, pas un trottoir ! »`],
+  car:[`« Il est en panne ou quoi ? »`,`« Allez… »`,`« Sérieux ? »`],pass:[`« Pff, je passe. »`,`« Bon, je contourne. »`,null,null]};
+{const _tc=trCar;trCar=function(t,dt){if(t.phys||t.m.userData.dead)return _tc.apply(this,arguments);
+  if(t.lo==null)t.lo=LANE;if(t.mode!=='lane'){if(t.ot||t.lo!==LANE){t.ot=null;t.lo=LANE;t.loV=0}return _tc.apply(this,arguments)}
+  const P=TV.P[t.pers||'normal'];const nx=trNext(t);
+  /* ---- dépassement en cours : mouvement latéral ---- */
+  const ot=t.ot;t.loV=0;
+  if(ot){ot.t+=dt;const past=(t.p-ot.p0)*t.dir;
+    if(ot.ph==='rev'){const G=TV.g0(t,false,false);let back=false;for(const o of TR.obs){if(o.t===t)continue;const rx=o.x-t.m.position.x,rz=o.z-t.m.position.z,h=trHead(t.axis,t.dir);const a=rx*h.x+rz*h.z,lat=Math.abs(rx*h.z-rz*h.x);if(a<0&&a>-(t.len/2+(o.half||1)+1.2)&&lat<1.8){back=true;break}}
+      if(G.gap>=4.2||back||ot.t>3){ot.ph='out';ot.t=0}else t.p-=t.dir*1.4*dt}
+    if(ot.ph==='out'){t.loV=t.v<.2?0:-Math.min(1.6,.3+t.v*.45);t.lo=Math.max(TV.PASS,t.lo+t.loV*dt);if(t.lo<=TV.PASS+.01){ot.ph='pass'}}
+    if(ot.ph==='out'||ot.ph==='pass'){if(past>ot.far-t.len*.2)ot.ph='back';
+      else if((nx&&nx.dE<13)||ot.t>16||(ot.ph==='pass'&&t.v<.3&&ot.t>4)){/* coincé à côté de l'obstacle (quelqu'un en face) : on recule derrière avant de se rabattre */ot.ph=past>-1?'abort':'back';ot.t=0}}
+    if(ot.ph==='abort'){t.p-=t.dir*1.8*dt;if(((t.p-ot.p0)*t.dir<=-.5&&tvLaneFree(t))||ot.t>12){ot.ph='back';ot.ab=true}}
+    if(ot.ph==='back'){if(!tvLaneFree(t)){/* quelqu'un s'est glissé dans notre voie : on reste à côté */t.loV=0;if(ot.ab)t.p-=t.dir*1.2*dt}else{t.loV=ot.ab?.9:t.v<.2?0:Math.min(2.2,.5+t.v*.35)}t.lo=Math.min(LANE,t.lo+t.loV*dt);if(t.lo>=LANE-.005){t.lo=LANE;t.loV=0;t.ot=null}}}
+  const v0=t.v;
+  _tc.apply(this,arguments);
+  if(t.mode!=='lane')return;
+  /* ---- après le pas de base : limites et décisions ---- */
+  if(t.ot){const o=t.ot;if(o.ph==='rev'||o.ph==='abort')t.v=0;else if(o.ph==='out'){const sh=LANE-t.lo;t.v=Math.min(t.v,sh<1.9?2.8:8.5)}else t.v=Math.min(t.v,7.5);if(nx&&t.lo<LANE-.3&&nx.dE<18)t.v=Math.min(t.v,Math.max(2,(nx.dE-3)*.45));return}
+  /* temps de réaction au feu vert : les voitures repartent les unes après les autres */
+  if(t.v<.15){t.stopT=(t.stopT||0)+dt}else if(t.v>1)t.stopT=0;
+  if(v0<.15&&t.v>v0&&(t.stopT||0)>.6&&t.rxT==null)t.rxT=rnd(P.react[0],P.react[1]);
+  if(t.rxT!=null){t.rxT-=dt;if(t.rxT>0){t.p-=t.dir*t.v*dt;t.v=0}else{t.rxT=null;t.stopT=0}}
+  if(!nx)return;
+  /* on n'examine la route devant que 5 fois par seconde quand tout roule */
+  t.gT=(t.gT||0)-dt;if(t.v>.6&&t.gT>0){if(t.otTry){t.otTry-=dt;if(t.otTry<=0)t.otTry=0}return}t.gT=.2;const dtG=t.v>.6?.2:dt;
+  const G=TV.g0(t,false,false);const o=G.who;
+  /* bloqué derrière quelque chose */
+  if(o&&G.gap<14&&t.v<.6){t.blk=(t.blk||0)+dtG;
+    if(t.blk>P.horn&&!t.horned){t.horned=true;tvHorn(t,Math.random()<.55?pick(o.me&&!T3.drive?TV_YELL.me:TV_YELL.car):null)}
+    else if(t.horned&&t.blk>P.horn+3.5&&Math.random()<dt*.25){tvHorn(t,null)}}
+  else{t.blk=0;t.horned=false}
+  /* freinage brusque devant toi */
+  if(o&&o.me&&!T3.drive&&v0>6&&G.gap<7&&!t.yelled){t.yelled=true;tvHorn(t,pick([`« Attention ! »`,`« Ho ! »`,`« T'es malade ?! »`]))}if(!o||!o.me)t.yelled=false;
+  /* décider de contourner : tout de suite si l'obstacle est clairement immobile et encore loin, sinon après un peu de patience */
+  const early=o&&G.gap>4.5&&G.gap<20&&t.v>2&&(o.t&&o.t.broken||(!o.t&&!o.me&&!o.ped));
+  if(o&&(early||t.blk>P.pat)&&!t.otTry){t.otTry=.7;const far=tvBlock(t,G,nx);
+    if(far&&tvClear(t,far+t.len)){const ids=new Set();let q=o;for(let k=0;k<6&&q;k++){if(q.t)ids.add(q.t);if(!q.t)break;const g=TV.g0(q.t,false,false);if(!g.who||g.gap>9||!q.t.ot&&q.t.v>.6)break;q=g.who}
+      t.ot={ph:G.gap<4?'rev':'out',t:0,p0:t.p,far:far+t.len/2+3,ids,me:!!o.me};t.blk=0;const y=pick(TV_YELL.pass);if(y&&Math.random()<.4)try{bubble(t.m,y,1.6)}catch(e){}}}
+  if(t.otTry){t.otTry-=dt;if(t.otTry<=0)t.otTry=0}}}
+/* le joueur est-il planté là ? (pour savoir si on peut le contourner) */
+{const _l=loop3;loop3=function(){_l();try{if(!T3.player)return;const p=T3.player.position,s=TV.pl;const n=performance.now(),dt=Math.min(.1,(n-(s.lt||n))/1000);s.lt=n;
+  if(Math.hypot(p.x-s.x,p.z-s.z)<.04*Math.max(1,dt/.016))s.still+=dt;else s.still=0;s.x=p.x;s.z=p.z}catch(e){}}}
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
