@@ -13613,6 +13613,24 @@ if(OPTS.adult==null)OPTS.adult=false;
   if(STRIP.vip&&sc===SC3){const v=!(pv&&!T3.world3);for(const o of STRIP.vip)if(o.visible!==v)o.visible=v}return _rr.apply(this,arguments)}}
 {const _lp=loop3;loop3=function(){const pv=STRIP.priv;if(pv&&T3.player&&!T3.world3)T3.player.position.set(pv.sx,0,pv.sz);_lp();const pv2=STRIP.priv;if(pv2&&T3.player&&!T3.world3){T3.player.position.set(pv2.sx,0,pv2.sz);faceTo(T3.player,-1,0)}}}
 
+/* ---------- bouton « Club » : téléportation devant / dans un club ---------- */
+function stripTp(id){const L=S&&S.locs[id];if(!L)return;const e=stripDef(L);document.getElementById('toast').hidden=true;
+  if(S.fight){showToast(`Pas en plein combat.`,2200);return}if(T3.drive||T3.fly||T3.ride){showToast(`Descends d'abord du véhicule.`,2200);return}
+  if(P().loc===id){showToast(`Tu y es déjà.`,1800);return}
+  try{if(STRIP.priv)stripPrivEnd(true)}catch(err){}
+  /* on « sort » du club pour arriver devant sa porte */
+  P().loc=id;travel(RUE[L.d]);const open=isOpen(L);
+  const put=()=>{const q=T3.doorMap&&T3.doorMap.byLoc[id];if(q&&T3.player&&T3.world3&&P().loc===RUE[L.d]){T3.player.position.set(q.x,0,q.z+2.6);S.p.wx=q.x;S.p.wz=q.z+2.6;T3.cool=.8}};
+  put();setTimeout(()=>{try{put();if(!open){showToast(`<b>${L.name}</b> : fermé pour l'instant, ouverture à 20 h.`,3200);return}if(P().loc===RUE[L.d])enterLoc(id)}catch(err){console.error(err)}},450)}
+(function(){const b=document.createElement('button');b.id='bClub';b.textContent='💃 Club';b.hidden=true;
+  b.style.cssText='position:fixed;z-index:21;background:rgba(6,7,11,.8);border:1px solid var(--line);color:#ff6aa0;font:600 11px Inter,sans-serif;padding:5px 9px;cursor:pointer;border-radius:10px';document.body.appendChild(b);
+  const place=()=>{const s=document.getElementById('bSound');const show=!!(S&&s&&TAB==='scene'&&!TITLE&&s.offsetParent!==null&&getComputedStyle(s).display!=='none');b.hidden=!show;if(!show)return;const r=s.getBoundingClientRect();b.style.left=(r.right+6)+'px';b.style.top=r.top+'px'};
+  setInterval(()=>{try{place()}catch(e){}},400);
+  b.addEventListener('click',e=>{e.stopPropagation();if(!S)return;const p=P();
+    const rows=STRIP.defs.filter(d=>S.locs[d.id]).map(d=>{const L=S.locs[d.id];const o=isOpen(L);const paid=p.stripPaid&&p.stripPaid[d.id]===stripNight();
+      return`<button class="ch" data-clubtp="${d.id}" style="display:block;width:100%;margin-top:6px;text-align:left">${L.name} · ${S.dist[L.d].name} <span class="rq">(${o?(paid?'entrée payée':'entrée '+d.cover+' $'):'fermé, ouvre à 20 h'})</span></button>`}).join('');
+    showToast(`<b>Aller au club</b>${rows}`,8000)});
+  document.addEventListener('click',e=>{const t=e.target.closest('[data-clubtp]');if(!t||!S)return;e.stopPropagation();stripTp(t.dataset.clubtp)},true)})();
 /* ===================== DÉMARRAGE ===================== */
 if(!load()||!S||S.v!==1)S=null;
 if(S)for(const d in S.dist)if(S.dist[d].pop==null){S.dist[d].pop=DISTS[d].pop;S.dist[d].popDelta=0}
